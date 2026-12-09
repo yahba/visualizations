@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  column-add-subtract.html  —  BBL Math Explorer Club
+  Operations module: adding and subtracting in columns, on the
+  exchange machine
+  =====================================================================
+
+  WHAT THIS TOOL SHOWS
+  --------------------
+  The written column method (carry and borrow) done with counters on a
+  place-value mat, one place at a time, with the written sum on the right
+  filling in at the same moment.
+
+  Tab "+ Add"   (e.g. 3456 + 1278)
+    • Row 1 holds the first number, row 2 the second, one counter per
+      unit in each place. Below the line is the Answer row.
+    • "Next step" works on ONE place, starting with the ones:
+        - the counters of both rows are counted into the Answer row
+          (they stay in their rows, faded, so the rows still show the
+          numbers we started with);
+        - if the Answer row now has 10 or more, the next step bundles
+          10 of them into ONE counter in the next place: that is the
+          carry. The carried counter has a teal ring, and a small 1
+          appears above that column in the written sum.
+    • Working from the ones means each place is finished once and never
+      has to be changed again.
+
+  Tab "− Subtract"   (e.g. 4005 − 1278)
+    • Row 1 holds the number we start with. Row 2 shows the number to
+      take away as red dashed circles, waiting to be filled.
+    • If a place does not have enough counters, it borrows: one counter
+      from the place on its left breaks into ten. If that place is empty
+      too, the borrowing goes further left first (4005 − 1278 shows this),
+      one step at a time.
+    • In the written sum, every changed digit is crossed out and the new
+      value is written above it.
+    • Then the counters are taken away into the red circles, and what is
+      left in row 1 is counted down into the Answer row.
+
+  FILES
+  -----
+  Everything is inside this one file, so it can be shared on its own.
+  The "SHARED BBL STYLE" block in the <head> is identical in every BBL
+  Math tool; the "Styles used ONLY by this tool" block is just for this one.
+
+  HOW THE CODE IS ORGANISED (search for these headings)
+    1. SETTINGS          speeds and limits
+    2. STATE             everything the tool remembers
+    3. SETTING UP        reading the two numbers and planning the steps
+    4. DRAWING           the mat and the written sum, from the state
+    5. THE STEPS         what each "Next step" does (with animation)
+    6. WIRING            connecting buttons to functions, and start-up
+  =====================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- makes the page fit phone and tablet screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adding and Subtracting in Columns</title>
+
+  <!-- =================================================================
+       SHARED BBL STYLE  (start)
+       This block is the same in every BBL Math tool. It is kept inside
+       each file so a tool can be shared as ONE file for feedback.
+       If you change it here, copy the same change into the other tools.
+       Later, this whole block can be moved out into a separate
+       bbl-math.css file and replaced by one line:
+           <link rel="stylesheet" href="bbl-math.css">
+       ================================================================= -->
+  <style>
+/* =====================================================================
+   SHARED LOOK for all BBL Math Explorer tools
+   =====================================================================
+
+   HOW THIS BLOCK IS USED
+   ----------------------
+   Every tool (number-line-jumps.html, exchange-add.html, ...) carries an
+   identical copy of this block. Change a colour or a text size here, then
+   copy the same change into the other tools so they all keep matching.
+
+   THE ONE SAFETY RULE
+   -------------------
+   Adding a new style here is always safe.
+   Renaming or deleting an existing style can break an older tool that
+   still uses the old name. After any rename/delete, open every tool once
+   and check it still looks right.
+
+   The file is in sections:
+     1. Colours and sizes (the "design tokens")
+     2. The page
+     3. Header
+     4. Panels and rows of controls
+     5. Buttons
+     6. Inputs and dropdowns
+     7. Tabs (switching between modes)
+     8. Readout (the big expression) and messages
+     9. Number line drawings (SVG) — shared by every number-line tool
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. COLOURS AND SIZES
+   ---------------------------------------------------------------------
+   ":root" means "the whole page". Anything written as --name: value;
+   is a VARIABLE. Elsewhere we use it as var(--name).
+   Keeping all colours here means we choose them once and reuse them.
+   The meaning of each colour stays the same across all tools, so kids
+   learn it: green always means "forward / adding", red "back / taking".
+   --------------------------------------------------------------------- */
+:root {
+  /* backgrounds */
+  --bg:        #fbf8f2;   /* warm off-white page: easier on a projector than pure white */
+  --panel:     #ffffff;   /* white cards that hold the controls */
+  --border:    #e4ddcf;   /* soft border around cards */
+
+  /* text */
+  --ink:       #1f2933;   /* main text: near-black */
+  --ink-soft:  #5b6670;   /* quieter text: hints, tick numbers */
+
+  /* meaning colours */
+  --accent:    #1f7a8c;   /* teal: main buttons, "you are here" marker */
+  --forward:   #2a9d4b;   /* green: moving forward, adding */
+  --back:      #d1495b;   /* red: moving back, taking away */
+  --highlight: #e07a1f;   /* orange: "notice this" — targets, leftovers */
+  --ghost:     #9aa5b1;   /* grey: "what would happen if..." */
+
+  /* drawing */
+  --line:      #2f3a45;   /* the number line and its ticks */
+
+  /* shape and type */
+  --radius:    12px;      /* how rounded the corners are */
+  --font: system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+          /* system fonts only: the tools keep working with no internet */
+
+  /* BIG text sizes, because these tools are shown on a projector */
+  --fs-base:   20px;      /* ordinary text and buttons */
+  --fs-big:    30px;      /* the main readout (e.g. 38 + 25 = 63) */
+  --fs-title:  32px;      /* page title */
+}
+
+
+/* ---------------------------------------------------------------------
+   2. THE PAGE
+   --------------------------------------------------------------------- */
+
+/* "box-sizing: border-box" makes width/height include padding and
+   border. It makes layouts far less surprising, so we set it everywhere. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+/* .bbl-page centres the tool and stops it getting too wide on a big screen */
+.bbl-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+
+/* ---------------------------------------------------------------------
+   3. HEADER: tool title and a one-line subtitle
+   --------------------------------------------------------------------- */
+.bbl-header h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.bbl-header p {
+  margin: 4px 0 16px;
+  color: var(--ink-soft);
+}
+
+
+/* ---------------------------------------------------------------------
+   4. PANELS AND ROWS
+   --------------------------------------------------------------------- */
+
+/* A white card that groups related controls */
+.bbl-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+/* A row of controls that wraps onto the next line on small screens.
+   "display: flex" lines children up side by side;
+   "flex-wrap: wrap" lets them wrap; "gap" puts space between them. */
+.bbl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.bbl-row + .bbl-row { margin-top: 12px; }   /* space between stacked rows */
+
+/* Small grey label in front of an input, e.g. "Jump size" */
+.bbl-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* A thin vertical divider between groups inside a row */
+.bbl-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+
+/* ---------------------------------------------------------------------
+   5. BUTTONS
+   ---------------------------------------------------------------------
+   Use class="bbl-btn" for every button, then add ONE colour class:
+     bbl-btn primary   teal   (the main action)
+     bbl-btn forward   green  (add / move forward)
+     bbl-btn back      red    (take away / move back)
+     bbl-btn quiet     white  (undo, clear, less important)
+   --------------------------------------------------------------------- */
+.bbl-btn {
+  font: inherit;               /* use the page font, not the browser's */
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.05s, filter 0.15s;
+}
+.bbl-btn:hover   { filter: brightness(1.08); }
+.bbl-btn:active  { transform: translateY(1px); }   /* tiny "press" feel */
+
+.bbl-btn.primary { background: var(--accent); }
+.bbl-btn.forward { background: var(--forward); }
+.bbl-btn.back    { background: var(--back); }
+.bbl-btn.quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+/* While an animation runs, the tool disables its buttons */
+.bbl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   6. INPUTS AND DROPDOWNS
+   --------------------------------------------------------------------- */
+.bbl-input,
+.bbl-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+.bbl-input { width: 6.5em; text-align: center; font-weight: 700; }
+.bbl-input:focus,
+.bbl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.bbl-input:disabled,
+.bbl-select:disabled { opacity: 0.5; }
+
+
+/* ---------------------------------------------------------------------
+   7. TABS: switching between modes of one tool
+   ---------------------------------------------------------------------
+   <div class="bbl-tabs">
+     <button class="bbl-tab active">Mode A</button>
+     <button class="bbl-tab">Mode B</button>
+   </div>
+   The tool's script moves the "active" class when a tab is clicked.
+   --------------------------------------------------------------------- */
+.bbl-tabs {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;              /* keeps the inner corners rounded */
+}
+.bbl-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.bbl-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bbl-tab:disabled { cursor: not-allowed; opacity: 0.6; }
+
+
+/* ---------------------------------------------------------------------
+   8. READOUT AND MESSAGES
+   ---------------------------------------------------------------------
+   .bbl-readout  the big line kids read, e.g. "38 + 2 + 23 = 63"
+   .bbl-readout-sub   a smaller second line, e.g. "Same as 38 + 25"
+   .bbl-message  a hint or warning under the drawing
+   --------------------------------------------------------------------- */
+.bbl-readout {
+  font-size: var(--fs-big);
+  font-weight: 700;
+  min-height: 1.4em;             /* keeps the layout still when it is empty */
+  text-align: center;
+}
+.bbl-readout-sub {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  min-height: 1.4em;
+  text-align: center;
+}
+.bbl-message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.bbl-message.warn { color: var(--back); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   9. NUMBER LINE DRAWINGS (SVG)
+   ---------------------------------------------------------------------
+   SVG is the drawing language the tools use for the number line.
+   SVG shapes are styled with "stroke" (the outline colour), "fill"
+   (the inside colour) and "stroke-width" (outline thickness), instead
+   of the "color"/"background" used for ordinary page elements.
+   These classes are shared so every number-line tool looks the same.
+   --------------------------------------------------------------------- */
+
+/* The box the drawing sits in. The SVG stretches to the full width. */
+.bbl-stage {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+.bbl-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* the line itself and its ticks */
+.nl-line        { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.nl-tick        { stroke: var(--line); stroke-width: 1.5; }
+.nl-tick-round  { stroke-width: 3; }          /* round numbers: thicker tick */
+.nl-tick-label  { font-size: 20px; fill: var(--ink-soft); text-anchor: middle; }
+
+/* "you are here" and "you started here" */
+.nl-marker      { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.nl-start       { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.nl-landing     { font-size: 20px; font-weight: 700; fill: var(--accent); text-anchor: middle; }
+
+/* jump arcs. "fill: none" because an arc is just an outline. */
+.nl-jump         { fill: none; stroke-width: 4; stroke-linecap: round; }
+.nl-jump.forward { stroke: var(--forward); }
+.nl-jump.back    { stroke: var(--back); }
+.nl-jump.ghost   { stroke: var(--ghost); stroke-dasharray: 8 8; }  /* dashed */
+
+/* the "+5" / "−17" written on top of each arc */
+.nl-jump-label         { font-size: 24px; font-weight: 700; text-anchor: middle; }
+.nl-jump-label.forward { fill: var(--forward); }
+.nl-jump-label.back    { fill: var(--back); }
+.nl-jump-label.ghost   { fill: var(--ghost); }
+
+/* arrowheads at the end of arcs (they sit inside <marker> elements) */
+.nl-arrow.forward { fill: var(--forward); }
+.nl-arrow.back    { fill: var(--back); }
+.nl-arrow.ghost   { fill: var(--ghost); }
+
+/* things to notice: a target and the leftover gap */
+.nl-target   { stroke: var(--highlight); stroke-width: 5; stroke-linecap: round; }
+.nl-leftover { fill: var(--highlight); opacity: 0.85; }
+.nl-note     { font-size: 20px; font-weight: 700; fill: var(--highlight); text-anchor: middle; }
+  </style>
+  <!-- ======================= SHARED BBL STYLE  (end) ================= -->
+
+  <!-- Styles used ONLY by this tool. Everything general is in the SHARED BBL STYLE block above -->
+  <style>
+    /* Colours for the counters (the same marigold as the exchange machine) */
+    :root {
+      --chip:      #F2A41A;   /* counter colour */
+      --chip-ring: #B4700A;   /* counter outline */
+      --chip-hi:   #FFD47E;   /* highlight, gives a slight 3D look */
+      --mat:       #eef1f5;   /* background of each place cell */
+      --cur:       #d8eef2;   /* light teal: the place we are working on now */
+    }
+
+    /* The operator between the two input boxes (+ or −) */
+    .op-sign { font-size: 30px; font-weight: 800; }
+    /* five-digit numbers fit in a narrower box than the shared default, so the row stays on one line */
+    #aInput, #bInput { width: 5em; }
+
+    /* ---------- the stage: mat on the left, written sum on the right ---------- */
+    /* flex-wrap lets the written sum drop below the mat on a narrow screen */
+    .stage { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+    .mat-panel     { flex: 1 1 640px; overflow-x: auto; }   /* scrolls sideways if too wide */
+    .written-panel { flex: 0 0 auto; }
+
+    /* ---------- the mat: a CSS grid ----------
+       First column: row labels. Then one column per place, biggest on the left.
+       The script sets --n to the number of places. */
+    .mat {
+      display: grid;
+      grid-template-columns: 8.5rem repeat(var(--n), minmax(6.6rem, 8.5rem));
+      gap: 8px;
+    }
+    .place-name { text-align: center; font-weight: 700; padding: 4px 0; }
+    .row-label  { font-weight: 700; color: var(--ink-soft); align-self: center; font-size: 18px; }
+
+    /* One cell = one place in one row */
+    .cell {
+      background: var(--mat);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+      transition: background 0.2s;
+    }
+    .cell.cur { background: var(--cur); }           /* the place being worked on */
+    /* The Answer row sits under a thick line, like the line in a written sum */
+    .answer-row { border-top: 4px solid var(--ink); border-radius: 0 0 10px 10px; }
+
+    /* The tray holds one or two ten-frames (5 across, 2 rows each) */
+    .tray  { background: #fff; border-radius: 8px; padding: 5px; display: flex; flex-direction: column; gap: 5px; }
+    .frame { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+    .frame + .frame { border-top: 2px dashed var(--border); padding-top: 5px; }
+
+    /* An empty slot: a dashed circle. aspect-ratio keeps it round. */
+    .slot { aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed #c6d0de; display: grid; }
+    .slot.full { border-color: transparent; }
+    /* A red dashed circle: a counter still to be taken away (subtract, row 2) */
+    .slot.target { border: 2px dashed var(--back); }
+
+    /* A counter. Every counter looks the same in every place:
+       ONLY its position gives it a value. */
+    .chip { border-radius: 50%; width: 100%; height: 100%;
+            background: radial-gradient(circle at 35% 30%, var(--chip-hi), var(--chip) 58%);
+            box-shadow: inset 0 0 0 2px var(--chip-ring); }
+    .chip.faded   { opacity: 0.28; }                          /* already counted into the answer */
+    .chip.carried { box-shadow: inset 0 0 0 4px var(--accent); }  /* came in as a carry */
+    .chip.taken   { background: var(--back); opacity: 0.6; box-shadow: none; }  /* taken away */
+
+    /* A new counter "pops" in: grows from small, overshoots a little, settles */
+    .chip.pop { animation: pop 0.3s ease-out; }
+    @keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    /* The digit under each tray */
+    .digit { text-align: center; font-size: 34px; font-weight: 800; line-height: 1;
+             font-variant-numeric: tabular-nums; min-height: 34px; }
+    .digit.over  { color: var(--back); }      /* 10 or more: not a single digit */
+    .digit.faint { color: var(--ink-soft); opacity: 0.5; }
+
+    /* ---------- the written sum ---------- */
+    .written-title { font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; }
+    .written {
+      display: grid;
+      grid-template-columns: 0.8em repeat(var(--n), 1.15em);   /* operator column + one per place (wide enough for a small 15 above) */
+      font-size: 56px; font-weight: 800; line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+    .w-cell { padding: 0 2px; border-radius: 6px; }
+    .w-cell.cur { background: var(--cur); }
+    /* the small row above the top number: carries and borrows */
+    .w-mark { font-size: 24px; line-height: 1.1; min-height: 1.2em; display: flex; flex-direction: column;
+              justify-content: flex-end; font-weight: 800; }
+    .w-mark .carry { color: var(--accent); }
+    .w-mark .new   { color: var(--back); }
+    .crossed { text-decoration: line-through; text-decoration-color: var(--back); text-decoration-thickness: 4px;
+               color: var(--ink-soft); }
+    .w-mark .crossed { text-decoration-thickness: 2px; }
+    .w-line { grid-column: 1 / -1; border-top: 5px solid var(--ink); margin: 4px 0; }
+
+    .hint { color: var(--ink-soft); font-size: 18px; margin: 10px 0 0; }
+  </style>
+</head>
+
+<body>
+<div class="bbl-page">
+
+  <!-- ========================= HEADER ========================= -->
+  <header class="bbl-header">
+    <h1>Adding and Subtracting in Columns</h1>
+    <p>One place at a time, starting with the ones. Bundle 10 to carry; break 1 into 10 to borrow.</p>
+    <!-- Link to the exchange machine, for revising bundling before column sums.
+         target="_blank" opens it in a NEW tab, so this page stays open.
+         The path is relative to THIS file: "../" = go up one folder.
+         Change it if your folders are arranged differently. -->
+    <p><a href="../Number-Sense-Basic/exchange-machine.html" target="_blank">Revise first: the exchange machine ↗</a></p>
+  </header>
+
+  <!-- ============== TOP ROW: mode, the two numbers, buttons ============== -->
+  <div class="bbl-panel">
+    <div class="bbl-row">
+      <!-- the two modes; data-mode tells the script which is which -->
+      <div class="bbl-tabs">
+        <button class="bbl-tab active" data-mode="add">+ Add</button>
+        <button class="bbl-tab" data-mode="sub">− Subtract</button>
+      </div>
+
+      <div class="bbl-divider"></div>
+
+      <!-- the two numbers. max 99999 = five places -->
+      <input id="aInput" class="bbl-input" type="number" min="0" max="99999" value="3456">
+      <span id="opSign" class="op-sign">+</span>
+      <input id="bInput" class="bbl-input" type="number" min="0" max="99999" value="1278">
+      <button id="setUpBtn" class="bbl-btn primary">Set up</button>
+
+      <div class="bbl-divider"></div>
+
+      <button id="nextBtn"  class="bbl-btn forward">Next step</button>
+      <button id="allBtn"   class="bbl-btn quiet">Do all steps</button>
+      <button id="againBtn" class="bbl-btn quiet">Start again</button>
+    </div>
+  </div>
+
+  <!-- ============== READOUT: the sum, and what the current step does ============== -->
+  <div class="bbl-panel">
+    <div id="readout" class="bbl-readout"></div>
+    <div id="message" class="bbl-message"></div>
+  </div>
+
+  <!-- ============== THE STAGE: mat + written sum ============== -->
+  <div class="stage">
+    <div class="bbl-panel mat-panel">
+      <!-- Empty here: drawMat() builds the grid inside it -->
+      <div id="mat" class="mat"></div>
+    </div>
+
+    <div class="bbl-panel written-panel">
+      <div class="written-title">Written</div>
+      <!-- Empty here: drawWritten() builds it -->
+      <div id="written" class="written"></div>
+    </div>
+  </div>
+
+  <p class="hint">Teal ring: a counter that was carried. Red circles: counters still to take away.</p>
+</div>
+
+
+<script>
+// =====================================================================
+// The whole program follows one pattern (the same as the exchange machine):
+//
+//     a click  ->  change the STATE  ->  draw()  ->  screen redrawn
+//
+// The steps are PLANNED when the numbers are set up (a list such as
+// "add the ones", "carry from the ones", "add the tens" ...). Each click
+// of "Next step" runs the next item on that list.
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. SETTINGS  <- the easiest place to change how the tool behaves
+// ---------------------------------------------------------------------
+const SETTINGS = {
+  maxNumber: 99999,   // five places at most in each number
+  beanTime:  110,     // ms between counters moving one by one
+  bundleTime: 55,     // ms between counters leaving when 10 are bundled
+  autoPause: 900,     // ms between steps when "Do all steps" runs
+};
+
+// Place names, ones first. Place 5 (Lakh) is only needed when two
+// 5-place numbers add up to 6 places (e.g. 99999 + 1).
+const NAMES  = ['One', 'Ten', 'Hundred', 'Thousand', 'Ten Thousand', 'Lakh'];
+const PLURAL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'lakhs'];
+const SINGLE = ['one', 'ten', 'hundred', 'thousand', 'ten thousand', 'lakh'];
+
+// Sensible starting numbers for each mode.
+// 4005 − 1278 needs a borrow that has to go two places left (across the zeros).
+const DEFAULTS = { add: [3456, 1278], sub: [4005, 1278] };
+
+
+// ---------------------------------------------------------------------
+// 2. STATE: everything the tool remembers
+// All the lists are "ones first": position 0 = ones, 1 = tens, ...
+// ---------------------------------------------------------------------
+const S = {
+  mode: 'add',     // 'add' or 'sub'
+  A: 0, B: 0,      // the two numbers
+  n: 1,            // how many places are on the mat
+  lenA: 1, lenB: 1,// how many digits each number has
+
+  row1: [],        // counters in row 1 in each place
+  row2: [],        // ADD: counters of the second number.  SUB: the digits to take away
+  used1: [], used2: [], // ADD: how many counters of each row are already counted (drawn faded)
+  taken: [],       // SUB: how many counters have been taken away into row 2
+  ans: [],         // counters in the Answer row
+  carried: [],     // ADD: true if the Answer row's first counter in that place came as a carry
+
+  // the written sum
+  carryMark: [],   // ADD: 1 above a place that received a carry
+  hist: [],        // SUB: each place's digit history, e.g. [0, 10, 9] after borrowing
+  ansWritten: [],  // the answer digits written so far (null = not yet)
+
+  steps: [],       // the planned steps
+  stepNo: 0,       // which step is next
+  cur: [],         // places highlighted right now
+  busy: false,     // true while an animation runs
+};
+
+// Short helpers
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const zeros = n => Array(n).fill(0);
+
+// The digits of x as a list, ones first, padded with 0s to n places.
+// digitsOf(345, 4) -> [5, 4, 3, 0]
+function digitsOf(x, n) {
+  const d = String(x).split('').reverse().map(Number);
+  while (d.length < n) d.push(0);
+  return d;
+}
+
+
+// ---------------------------------------------------------------------
+// 3. SETTING UP: read the numbers, fill the mat, plan the steps
+// ---------------------------------------------------------------------
+function setUp() {
+  const A = Math.floor(Number($('aInput').value));
+  const B = Math.floor(Number($('bInput').value));
+
+  // Check the numbers. A message instead of a broken mat.
+  if (!(A >= 0 && B >= 0 && A <= SETTINGS.maxNumber && B <= SETTINGS.maxNumber)) {
+    showWarning(`Use whole numbers from 0 to ${SETTINGS.maxNumber}.`);
+    return;
+  }
+  if (S.mode === 'sub' && B > A) {
+    showWarning('Take away a number that is not bigger than the first one.');
+    return;
+  }
+
+  S.A = A; S.B = B;
+  S.lenA = String(A).length;
+  S.lenB = String(B).length;
+  const result = S.mode === 'add' ? A + B : A - B;
+
+  // Add: enough places for the biggest of the three numbers (the answer may be longer).
+  // Subtract: the first number is always the longest.
+  S.n = S.mode === 'add' ? Math.max(S.lenA, S.lenB, String(result).length) : S.lenA;
+
+  S.row1 = digitsOf(A, S.n);
+  S.row2 = digitsOf(B, S.n);
+  S.used1 = zeros(S.n); S.used2 = zeros(S.n);
+  S.taken = zeros(S.n);
+  S.ans = zeros(S.n);
+  S.carried = Array(S.n).fill(false);
+  S.carryMark = zeros(S.n);
+  S.hist = S.row1.map(d => [d]);          // each place starts with its own digit
+  S.ansWritten = Array(S.n).fill(null);
+
+  S.steps = S.mode === 'add' ? planAdd() : planSub();
+  S.stepNo = 0;
+  S.cur = [];
+
+  setMessage(S.mode === 'add'
+    ? 'Press Next step to start with the ones.'
+    : 'Press Next step to start with the ones.');
+  draw();
+}
+
+// Plan the ADD steps by doing the sum quietly first.
+// For each place: one "combine" step, and a "carry" step if it reaches 10.
+function planAdd() {
+  const a = digitsOf(S.A, S.n), b = digitsOf(S.B, S.n);
+  const steps = [];
+  let carry = 0;
+  for (let p = 0; p < S.n; p++) {
+    const s = a[p] + b[p] + carry;
+    steps.push({ kind: 'combine', p });
+    if (s >= 10) { steps.push({ kind: 'carry', p }); carry = 1; } else carry = 0;
+  }
+  return steps;
+}
+
+// Plan the SUBTRACT steps the same way.
+// For each place: borrow as often as needed (going further left across
+// zeros), then one "take" step.
+function planSub() {
+  const a = digitsOf(S.A, S.n), b = digitsOf(S.B, S.n);
+  const steps = [];
+  for (let p = 0; p < S.n; p++) {
+    if (a[p] < b[p]) {
+      // find the nearest place on the left that has a counter to break
+      let q = p + 1;
+      while (a[q] === 0) q++;
+      // break from q down to p, one place at a time
+      for (let k = q; k > p; k--) {
+        steps.push({ kind: 'borrow', from: k, forPlace: p, first: k === q, far: q > p + 1 });
+        a[k] -= 1; a[k - 1] += 10;
+      }
+    }
+    steps.push({ kind: 'take', p });
+    a[p] -= b[p];
+  }
+  return steps;
+}
+
+
+// ---------------------------------------------------------------------
+// 4. DRAWING: everything on screen comes from the state
+// ---------------------------------------------------------------------
+function draw() {
+  drawReadout();
+  drawMat();
+  drawWritten();
+  // buttons
+  const done = S.stepNo >= S.steps.length;
+  $('nextBtn').disabled = S.busy || done;
+  $('allBtn').disabled  = S.busy || done;
+  $('againBtn').disabled = S.busy;
+  $('setUpBtn').disabled = S.busy;
+  document.querySelectorAll('.bbl-tab').forEach(t => t.disabled = S.busy);
+}
+
+// The big line at the top: "3456 + 1278 = ?" and, when done, the answer.
+function drawReadout() {
+  const sign = S.mode === 'add' ? '+' : '−';
+  const done = S.steps.length && S.stepNo >= S.steps.length;
+  const result = S.mode === 'add' ? S.A + S.B : S.A - S.B;
+  $('readout').textContent = `${S.A} ${sign} ${S.B} = ${done ? result : '?'}`;
+}
+
+// One tray of slots. "kinds" lists what goes in each slot, in order:
+// 'chip', 'faded', 'carried', 'taken', 'target'. Anything missing is an empty slot.
+function trayHTML(kinds, frames) {
+  let html = '<div class="tray">';
+  for (let f = 0; f < frames; f++) {
+    html += '<div class="frame">';
+    for (let k = 0; k < 10; k++) {
+      const kind = kinds[f * 10 + k];
+      if (!kind)               html += '<div class="slot"></div>';
+      else if (kind === 'target') html += '<div class="slot target"></div>';
+      else html += `<div class="slot full"><div class="chip ${kind === 'chip' ? '' : kind}"></div></div>`;
+    }
+    html += '</div>';
+  }
+  return html + '</div>';
+}
+
+// The slots of one cell, worked out from the state.
+// r = row (0 = row 1, 1 = row 2, 2 = Answer), p = place.
+function cellKinds(r, p) {
+  const k = [];
+  if (r === 0) {
+    // row 1: the first faded ones are already counted
+    for (let i = 0; i < S.row1[p]; i++) k.push(i < S.used1[p] ? 'faded' : 'chip');
+  } else if (r === 1) {
+    if (S.mode === 'add') {
+      for (let i = 0; i < S.row2[p]; i++) k.push(i < S.used2[p] ? 'faded' : 'chip');
+    } else {
+      // subtract: taken counters fill the red circles one by one
+      for (let i = 0; i < S.row2[p]; i++) k.push(i < S.taken[p] ? 'taken' : 'target');
+    }
+  } else {
+    // Answer row: a carried counter (if any) comes first
+    for (let i = 0; i < S.ans[p]; i++) k.push(i === 0 && S.carried[p] ? 'carried' : 'chip');
+  }
+  return k;
+}
+
+// How many ten-frames each row needs.
+// Add: rows 1 and 2 hold one digit (≤ 9); the Answer can reach 19 before the carry.
+// Subtract: row 1 can reach 19 after a borrow; row 2 and the Answer stay ≤ 9.
+function framesFor(r) {
+  if (S.mode === 'add') return r === 2 ? 2 : 1;
+  return r === 0 ? 2 : 1;
+}
+
+// The digit under a cell (blank where the number has no digit in that place)
+function digitHTML(r, p) {
+  let text = '', cls = '';
+  if (r === 0) {
+    if (p < S.lenA) text = S.row1[p];
+  } else if (r === 1) {
+    if (p < S.lenB) text = S.row2[p];
+  } else {
+    if (S.ansWritten[p] !== null) text = S.ansWritten[p];
+    else if (S.ans[p] > 0) text = S.ans[p];
+  }
+  if (text !== '' && text > 9) cls = 'over';
+  return `<div class="digit ${cls}">${text}</div>`;
+}
+
+function drawMat() {
+  const mat = $('mat');
+  mat.style.setProperty('--n', S.n);
+  const labels = S.mode === 'add'
+    ? ['First number', 'Second number', 'Answer']
+    : ['Start with', 'Take away', 'Left'];
+
+  let html = '<div></div>';   // empty top-left corner
+  for (let p = S.n - 1; p >= 0; p--) html += `<div class="place-name">${NAMES[p]}</div>`;
+
+  for (let r = 0; r < 3; r++) {
+    html += `<div class="row-label">${labels[r]}</div>`;
+    for (let p = S.n - 1; p >= 0; p--) {
+      const cls = ['cell', S.cur.includes(p) ? 'cur' : '', r === 2 ? 'answer-row' : ''].join(' ');
+      html += `<div class="${cls}" data-r="${r}" data-p="${p}">`
+            + trayHTML(cellKinds(r, p), framesFor(r))
+            + digitHTML(r, p)
+            + '</div>';
+    }
+  }
+  mat.innerHTML = html;
+}
+
+// Make the counter in slot i of cell (r, p) pop in.
+function popChip(r, p, i) {
+  if (reduceMotion) return;
+  const cell = document.querySelector(`.cell[data-r="${r}"][data-p="${p}"]`);
+  const slot = cell && cell.querySelectorAll('.slot')[i];
+  const chip = slot && slot.querySelector('.chip');
+  if (chip) chip.classList.add('pop');
+}
+
+// The written sum, built as a grid: one column for the sign, then one per place.
+function drawWritten() {
+  const w = $('written');
+  w.style.setProperty('--n', S.n);
+  const done = S.steps.length && S.stepNo >= S.steps.length;
+  let html = '';
+
+  // a helper: one grid cell for place p (or the sign column when p is null)
+  const cell = (p, inner, extra = '') =>
+    `<div class="w-cell ${extra} ${p !== null && S.cur.includes(p) ? 'cur' : ''}">${inner}</div>`;
+
+  // Row 0: carries (add) or the new digits after borrowing (subtract)
+  html += cell(null, '', 'w-mark');
+  for (let p = S.n - 1; p >= 0; p--) {
+    let inner = '';
+    if (S.mode === 'add') {
+      if (S.carryMark[p]) inner = '<span class="carry">1</span>';
+    } else {
+      // every value after the first, stacked; all but the newest crossed out
+      const later = S.hist[p].slice(1);
+      inner = later.map((v, i) =>
+        `<span class="${i < later.length - 1 ? 'crossed' : 'new'}">${v}</span>`).join('');
+    }
+    html += cell(p, inner, 'w-mark');
+  }
+
+  // Row 1: the first number (crossed out where it was changed by a borrow)
+  html += cell(null, '');
+  for (let p = S.n - 1; p >= 0; p--) {
+    let inner = '';
+    if (p < S.lenA) {
+      const crossed = S.mode === 'sub' && S.hist[p].length > 1;
+      inner = `<span class="${crossed ? 'crossed' : ''}">${S.hist[p][0]}</span>`;
+    }
+    html += cell(p, inner);
+  }
+
+  // Row 2: the sign and the second number
+  html += cell(null, S.mode === 'add' ? '+' : '−');
+  for (let p = S.n - 1; p >= 0; p--) html += cell(p, p < S.lenB ? S.row2[p] : '');
+
+  // The line
+  html += '<div class="w-line"></div>';
+
+  // Row 3: the answer, written as each place is finished.
+  // Subtract: when finished, leading zeros are left out (1000 − 1 = 999, not 0999).
+  let top = S.n - 1;
+  if (done) while (top > 0 && S.ansWritten[top] === 0) top--;
+  html += cell(null, '');
+  for (let p = S.n - 1; p >= 0; p--) {
+    const v = S.ansWritten[p];
+    html += cell(p, v === null || p > top ? '' : v);
+  }
+
+  w.innerHTML = html;
+}
+
+// Messages under the readout
+function setMessage(text) { const m = $('message'); m.classList.remove('warn'); m.textContent = text; }
+function showWarning(text) { const m = $('message'); m.classList.add('warn'); m.textContent = text; }
+
+
+// ---------------------------------------------------------------------
+// 5. THE STEPS
+// Each function changes the state a little at a time and redraws,
+// pausing in between, so the counters can be seen moving.
+// ---------------------------------------------------------------------
+async function nextStep() {
+  if (S.busy || S.stepNo >= S.steps.length) return;
+  const step = S.steps[S.stepNo];
+  S.busy = true;
+  draw();
+  try {
+    if (step.kind === 'combine') await doCombine(step.p);
+    if (step.kind === 'carry')   await doCarry(step.p);
+    if (step.kind === 'borrow')  await doBorrow(step);
+    if (step.kind === 'take')    await doTake(step.p);
+    S.stepNo++;
+    if (S.stepNo >= S.steps.length) {
+      S.cur = [];
+      setMessage('Done. Every place has one digit, 0 to 9.');
+    }
+  } finally {
+    S.busy = false;   // "finally" runs even if something went wrong, so the page never stays locked
+    draw();
+  }
+}
+
+// ADD: count both rows' counters in place p into the Answer row.
+async function doCombine(p) {
+  S.cur = [p];
+  const a = S.row1[p], b = S.row2[p], c = S.carried[p] ? 1 : 0;
+  const name = PLURAL[p];
+  // only mention the numbers that actually have a digit in this place
+  const parts = [c ? '1 carried' : null, p < S.lenA ? a : null, p < S.lenB ? b : null]
+    .filter(x => x !== null).join(' + ');
+  setMessage(`Add the ${name}: ${parts}`);
+  draw();
+
+  // count row 1, then row 2, one counter at a time
+  for (let i = 0; i < a; i++) { S.used1[p]++; S.ans[p]++; draw(); popChip(2, p, S.ans[p] - 1); await wait(SETTINGS.beanTime); }
+  for (let i = 0; i < b; i++) { S.used2[p]++; S.ans[p]++; draw(); popChip(2, p, S.ans[p] - 1); await wait(SETTINGS.beanTime); }
+
+  const s = S.ans[p];
+  if (s < 10) {
+    S.ansWritten[p] = s;
+    setMessage(`Add the ${name}: ${parts} = ${s}. Write ${s}.`);
+  } else {
+    setMessage(`Add the ${name}: ${parts} = ${s}. That is 10 or more: too many for one place.`);
+  }
+}
+
+// ADD: bundle 10 counters in place p into 1 counter in place p + 1.
+async function doCarry(p) {
+  S.cur = [p, p + 1];
+  setMessage(`Bundle 10 ${PLURAL[p]} into 1 ${SINGLE[p + 1]} and carry it left.`);
+  draw();
+  for (let i = 0; i < 10; i++) {
+    S.ans[p]--;
+    // if the carried counter itself leaves, the ring goes with it
+    if (S.ans[p] === 0) S.carried[p] = false;
+    draw(); await wait(SETTINGS.bundleTime);
+  }
+  S.ans[p + 1] += 1;
+  S.carried[p + 1] = true;
+  S.carryMark[p + 1] = 1;
+  S.ansWritten[p] = S.ans[p];
+  draw(); popChip(2, p + 1, 0);
+  setMessage(`10 ${PLURAL[p]} became 1 ${SINGLE[p + 1]}, carried to the ${PLURAL[p + 1]}. ${S.ans[p]} ${S.ans[p] === 1 ? SINGLE[p] : PLURAL[p]} left: write ${S.ans[p]}.`);
+}
+
+// SUBTRACT: break 1 counter in place k into 10 counters in place k − 1.
+async function doBorrow(step) {
+  const k = step.from, p = step.forPlace;
+  S.cur = [k, k - 1];
+  // explain why this borrow is needed
+  if (step.first && step.far) {
+    setMessage(`Not enough ${PLURAL[p]}, and no ${PLURAL[p + 1]} to break. Go further left: break 1 ${SINGLE[k]} into 10 ${PLURAL[k - 1]}.`);
+  } else if (step.first) {
+    setMessage(`Not enough ${PLURAL[p]} to take away ${S.row2[p]}. Break 1 ${SINGLE[k]} into 10 ${PLURAL[k - 1]}.`);
+  } else {
+    setMessage(`Now break 1 ${SINGLE[k]} into 10 ${PLURAL[k - 1]}.`);
+  }
+  draw();
+  await wait(SETTINGS.beanTime * 3);
+
+  S.row1[k] -= 1;
+  S.hist[k].push(S.row1[k]);
+  draw();
+  await wait(SETTINGS.beanTime * 2);
+
+  S.row1[k - 1] += 10;
+  S.hist[k - 1].push(S.row1[k - 1]);
+  draw();
+  for (let i = 1; i <= 10; i++) popChip(0, k - 1, S.row1[k - 1] - i);
+}
+
+// SUBTRACT: take away row 2's digit from place p, then count what is left into the Answer.
+async function doTake(p) {
+  S.cur = [p];
+  const have = S.row1[p], take = S.row2[p];
+  const name = PLURAL[p];
+  setMessage(take ? `Take away ${take} ${take === 1 ? SINGLE[p] : name}: ${have} − ${take}` : `Nothing to take away from the ${name}.`);
+  draw();
+
+  // counters go from row 1 into the red circles, one at a time
+  for (let i = 0; i < take; i++) {
+    S.row1[p]--; S.taken[p]++;
+    draw(); await wait(SETTINGS.beanTime);
+  }
+  // what is left is counted down into the Answer row (and fades in row 1)
+  const left = S.row1[p];
+  for (let i = 0; i < left; i++) {
+    S.used1[p]++; S.ans[p]++;
+    draw(); popChip(2, p, S.ans[p] - 1); await wait(SETTINGS.beanTime);
+  }
+  S.ansWritten[p] = left;
+  setMessage(`${name[0].toUpperCase() + name.slice(1)}: ${have} − ${take} = ${left}. Write ${left}.`);
+}
+
+// "Do all steps": run the remaining steps with a pause between them.
+async function doAll() {
+  while (S.stepNo < S.steps.length) {
+    await nextStep();
+    if (S.stepNo < S.steps.length) {
+      S.busy = true; draw();          // keep buttons off during the pause
+      await wait(SETTINGS.autoPause);
+      S.busy = false;
+    }
+  }
+  draw();
+}
+
+
+// ---------------------------------------------------------------------
+// 6. WIRING: buttons → functions, and start-up
+// ---------------------------------------------------------------------
+document.querySelectorAll('.bbl-tab').forEach(tab => {
+  tab.onclick = () => {
+    if (S.busy) return;
+    S.mode = tab.dataset.mode;
+    document.querySelectorAll('.bbl-tab').forEach(t => t.classList.toggle('active', t === tab));
+    $('opSign').textContent = S.mode === 'add' ? '+' : '−';
+    [$('aInput').value, $('bInput').value] = DEFAULTS[S.mode];
+    setUp();
+  };
+});
+
+$('setUpBtn').onclick = setUp;
+$('againBtn').onclick = setUp;      // same numbers, from the beginning
+$('nextBtn').onclick  = nextStep;
+$('allBtn').onclick   = doAll;
+// Enter in either box sets up straight away
+['aInput', 'bInput'].forEach(id =>
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') setUp(); }));
+
+setUp();   // draw the mat for the first time
+</script>
+</body>
+</html>

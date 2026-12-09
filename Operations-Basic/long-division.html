@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  long-division.html  —  BBL Math Explorer Club
+  Operations module: long division, as sharing money among friends
+  =====================================================================
+
+  WHAT THIS TOOL SHOWS
+  --------------------
+  Tab 1  "Sharing the notes"   (e.g. ₹657 among 5 friends)
+    • Left: a wallet of ₹100 notes, ₹10 notes and ₹1 coins (the amount,
+      place by place), and one box per friend.
+    • Right: the written long division, built up step by step, with a
+      label beside each line saying what it means.
+    • Start with the BIGGEST notes: one round of ₹100 notes hands out
+      ₹500 at once.
+    • Each place, two kinds of step:
+        SHARE   – deal the notes in rounds, one to each friend per round.
+                  The number of rounds is the digit written on top.
+                  If there are fewer notes than friends, each gets 0
+                  (a 0 at the front is drawn grey: it is not written).
+        GATHER  – anything left over can't be shared, so it is EXCHANGED
+                  for 10 notes each of the next place down, and joins the
+                  notes already there. That is all "bring down" means.
+    • Under the readout, a running line shows nothing is ever lost:
+          657 = 5 × 100 + 157   →   657 = 5 × 130 + 7   →   657 = 5 × 131 + 2
+    • At the end, a summary: what each friend got, the big jumps taken,
+      the remainder, and the check.
+
+  Tab 2  "Turbo vs slow (number line)"
+    • Top line, SLOW mode (basic division): jump back by 5, one jump at a
+      time: 131 jumps.
+    • Bottom line, TURBO mode (long division): the same as the sharing,
+      as big jumps: 500, then 150, then 5. Each big jump is a multiple of
+      5, so it is many small jumps at once, and it shares equally among
+      the 5 friends: 500 ÷ 5 = 100, 150 ÷ 5 = 30, 5 ÷ 5 = 1 → 131.
+    • The colours match: each big jump sits under the small jumps it
+      replaces. "Race both" runs the two together.
+
+  FILES
+  -----
+  Everything is inside this one file, so it can be shared on its own.
+  The "SHARED BBL STYLE" block in the <head> is identical in every BBL
+  Math tool; the "Styles used ONLY by this tool" block is just for this one.
+
+  HOW THE CODE IS ORGANISED (search for these headings)
+    1. SETTINGS
+    2. STATE AND HELPERS
+    3. SETTING UP (both tabs)
+    4. TAB 1: DRAWING (wallet, friends, written division)
+    5. TAB 1: THE STEPS (share, gather, summary)
+    6. TAB 2: THE NUMBER LINES (slow, turbo, race)
+    7. WIRING
+  =====================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- makes the page fit phone and tablet screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Long Division: Sharing Money</title>
+
+  <!-- =================================================================
+       SHARED BBL STYLE  (start)
+       This block is the same in every BBL Math tool. It is kept inside
+       each file so a tool can be shared as ONE file for feedback.
+       If you change it here, copy the same change into the other tools.
+       Later, this whole block can be moved out into a separate
+       bbl-math.css file and replaced by one line:
+           <link rel="stylesheet" href="bbl-math.css">
+       ================================================================= -->
+  <style>
+/* =====================================================================
+   SHARED LOOK for all BBL Math Explorer tools
+   =====================================================================
+
+   HOW THIS BLOCK IS USED
+   ----------------------
+   Every tool (number-line-jumps.html, exchange-add.html, ...) carries an
+   identical copy of this block. Change a colour or a text size here, then
+   copy the same change into the other tools so they all keep matching.
+
+   THE ONE SAFETY RULE
+   -------------------
+   Adding a new style here is always safe.
+   Renaming or deleting an existing style can break an older tool that
+   still uses the old name. After any rename/delete, open every tool once
+   and check it still looks right.
+
+   The file is in sections:
+     1. Colours and sizes (the "design tokens")
+     2. The page
+     3. Header
+     4. Panels and rows of controls
+     5. Buttons
+     6. Inputs and dropdowns
+     7. Tabs (switching between modes)
+     8. Readout (the big expression) and messages
+     9. Number line drawings (SVG) — shared by every number-line tool
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. COLOURS AND SIZES
+   ---------------------------------------------------------------------
+   ":root" means "the whole page". Anything written as --name: value;
+   is a VARIABLE. Elsewhere we use it as var(--name).
+   Keeping all colours here means we choose them once and reuse them.
+   The meaning of each colour stays the same across all tools, so kids
+   learn it: green always means "forward / adding", red "back / taking".
+   --------------------------------------------------------------------- */
+:root {
+  /* backgrounds */
+  --bg:        #fbf8f2;   /* warm off-white page: easier on a projector than pure white */
+  --panel:     #ffffff;   /* white cards that hold the controls */
+  --border:    #e4ddcf;   /* soft border around cards */
+
+  /* text */
+  --ink:       #1f2933;   /* main text: near-black */
+  --ink-soft:  #5b6670;   /* quieter text: hints, tick numbers */
+
+  /* meaning colours */
+  --accent:    #1f7a8c;   /* teal: main buttons, "you are here" marker */
+  --forward:   #2a9d4b;   /* green: moving forward, adding */
+  --back:      #d1495b;   /* red: moving back, taking away */
+  --highlight: #e07a1f;   /* orange: "notice this" — targets, leftovers */
+  --ghost:     #9aa5b1;   /* grey: "what would happen if..." */
+
+  /* drawing */
+  --line:      #2f3a45;   /* the number line and its ticks */
+
+  /* shape and type */
+  --radius:    12px;      /* how rounded the corners are */
+  --font: system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+          /* system fonts only: the tools keep working with no internet */
+
+  /* BIG text sizes, because these tools are shown on a projector */
+  --fs-base:   20px;      /* ordinary text and buttons */
+  --fs-big:    30px;      /* the main readout (e.g. 38 + 25 = 63) */
+  --fs-title:  32px;      /* page title */
+}
+
+
+/* ---------------------------------------------------------------------
+   2. THE PAGE
+   --------------------------------------------------------------------- */
+
+/* "box-sizing: border-box" makes width/height include padding and
+   border. It makes layouts far less surprising, so we set it everywhere. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+/* .bbl-page centres the tool and stops it getting too wide on a big screen */
+.bbl-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+
+/* ---------------------------------------------------------------------
+   3. HEADER: tool title and a one-line subtitle
+   --------------------------------------------------------------------- */
+.bbl-header h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.bbl-header p {
+  margin: 4px 0 16px;
+  color: var(--ink-soft);
+}
+
+
+/* ---------------------------------------------------------------------
+   4. PANELS AND ROWS
+   --------------------------------------------------------------------- */
+
+/* A white card that groups related controls */
+.bbl-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+/* A row of controls that wraps onto the next line on small screens.
+   "display: flex" lines children up side by side;
+   "flex-wrap: wrap" lets them wrap; "gap" puts space between them. */
+.bbl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.bbl-row + .bbl-row { margin-top: 12px; }   /* space between stacked rows */
+
+/* Small grey label in front of an input, e.g. "Jump size" */
+.bbl-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* A thin vertical divider between groups inside a row */
+.bbl-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+
+/* ---------------------------------------------------------------------
+   5. BUTTONS
+   ---------------------------------------------------------------------
+   Use class="bbl-btn" for every button, then add ONE colour class:
+     bbl-btn primary   teal   (the main action)
+     bbl-btn forward   green  (add / move forward)
+     bbl-btn back      red    (take away / move back)
+     bbl-btn quiet     white  (undo, clear, less important)
+   --------------------------------------------------------------------- */
+.bbl-btn {
+  font: inherit;               /* use the page font, not the browser's */
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.05s, filter 0.15s;
+}
+.bbl-btn:hover   { filter: brightness(1.08); }
+.bbl-btn:active  { transform: translateY(1px); }   /* tiny "press" feel */
+
+.bbl-btn.primary { background: var(--accent); }
+.bbl-btn.forward { background: var(--forward); }
+.bbl-btn.back    { background: var(--back); }
+.bbl-btn.quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+/* While an animation runs, the tool disables its buttons */
+.bbl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   6. INPUTS AND DROPDOWNS
+   --------------------------------------------------------------------- */
+.bbl-input,
+.bbl-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+.bbl-input { width: 6.5em; text-align: center; font-weight: 700; }
+.bbl-input:focus,
+.bbl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.bbl-input:disabled,
+.bbl-select:disabled { opacity: 0.5; }
+
+
+/* ---------------------------------------------------------------------
+   7. TABS: switching between modes of one tool
+   ---------------------------------------------------------------------
+   <div class="bbl-tabs">
+     <button class="bbl-tab active">Mode A</button>
+     <button class="bbl-tab">Mode B</button>
+   </div>
+   The tool's script moves the "active" class when a tab is clicked.
+   --------------------------------------------------------------------- */
+.bbl-tabs {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;              /* keeps the inner corners rounded */
+}
+.bbl-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.bbl-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bbl-tab:disabled { cursor: not-allowed; opacity: 0.6; }
+
+
+/* ---------------------------------------------------------------------
+   8. READOUT AND MESSAGES
+   ---------------------------------------------------------------------
+   .bbl-readout  the big line kids read, e.g. "38 + 2 + 23 = 63"
+   .bbl-readout-sub   a smaller second line, e.g. "Same as 38 + 25"
+   .bbl-message  a hint or warning under the drawing
+   --------------------------------------------------------------------- */
+.bbl-readout {
+  font-size: var(--fs-big);
+  font-weight: 700;
+  min-height: 1.4em;             /* keeps the layout still when it is empty */
+  text-align: center;
+}
+.bbl-readout-sub {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  min-height: 1.4em;
+  text-align: center;
+}
+.bbl-message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.bbl-message.warn { color: var(--back); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   9. NUMBER LINE DRAWINGS (SVG)
+   ---------------------------------------------------------------------
+   SVG is the drawing language the tools use for the number line.
+   SVG shapes are styled with "stroke" (the outline colour), "fill"
+   (the inside colour) and "stroke-width" (outline thickness), instead
+   of the "color"/"background" used for ordinary page elements.
+   These classes are shared so every number-line tool looks the same.
+   --------------------------------------------------------------------- */
+
+/* The box the drawing sits in. The SVG stretches to the full width. */
+.bbl-stage {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+.bbl-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* the line itself and its ticks */
+.nl-line        { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.nl-tick        { stroke: var(--line); stroke-width: 1.5; }
+.nl-tick-round  { stroke-width: 3; }          /* round numbers: thicker tick */
+.nl-tick-label  { font-size: 20px; fill: var(--ink-soft); text-anchor: middle; }
+
+/* "you are here" and "you started here" */
+.nl-marker      { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.nl-start       { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.nl-landing     { font-size: 20px; font-weight: 700; fill: var(--accent); text-anchor: middle; }
+
+/* jump arcs. "fill: none" because an arc is just an outline. */
+.nl-jump         { fill: none; stroke-width: 4; stroke-linecap: round; }
+.nl-jump.forward { stroke: var(--forward); }
+.nl-jump.back    { stroke: var(--back); }
+.nl-jump.ghost   { stroke: var(--ghost); stroke-dasharray: 8 8; }  /* dashed */
+
+/* the "+5" / "−17" written on top of each arc */
+.nl-jump-label         { font-size: 24px; font-weight: 700; text-anchor: middle; }
+.nl-jump-label.forward { fill: var(--forward); }
+.nl-jump-label.back    { fill: var(--back); }
+.nl-jump-label.ghost   { fill: var(--ghost); }
+
+/* arrowheads at the end of arcs (they sit inside <marker> elements) */
+.nl-arrow.forward { fill: var(--forward); }
+.nl-arrow.back    { fill: var(--back); }
+.nl-arrow.ghost   { fill: var(--ghost); }
+
+/* things to notice: a target and the leftover gap */
+.nl-target   { stroke: var(--highlight); stroke-width: 5; stroke-linecap: round; }
+.nl-leftover { fill: var(--highlight); opacity: 0.85; }
+.nl-note     { font-size: 20px; font-weight: 700; fill: var(--highlight); text-anchor: middle; }
+  </style>
+  <!-- ======================= SHARED BBL STYLE  (end) ================= -->
+
+  <!-- Styles used ONLY by this tool. Everything general is in the SHARED BBL STYLE block above -->
+  <style>
+    :root {
+      /* one colour per place: used for the notes, the friends' notes,
+         and the matching jumps on the number line */
+      --p0: #8e6cc4;   /* ₹1 coins       (purple) */
+      --p1: #e07a1f;   /* ₹10 notes      (orange) */
+      --p2: #1f7a8c;   /* ₹100 notes     (teal)   */
+      --p3: #2a9d4b;   /* ₹1000 notes    (green)  */
+      --cur: #d8eef2;  /* light teal: what we are working on */
+    }
+    .hidden { display: none !important; }
+    #nInput { width: 5em; }
+    #dInput { width: 3.4em; }
+    .picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .picks .bbl-btn { padding: 6px 12px; font-size: 17px; }
+
+    /* ---------- tab 1 layout: money on the left, written division on the right ---------- */
+    .stage { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+    .money-panel   { flex: 1 1 520px; }
+    .written-panel { flex: 0 1 auto; min-width: 300px; }
+    .section-title { font-weight: 700; color: var(--ink-soft); margin: 0 0 8px; }
+
+    /* the wallet: one column per place, biggest on the left */
+    .wallet { display: grid; grid-template-columns: repeat(var(--n), minmax(6.5rem, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .wcol { background: #eef1f5; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px;
+            transition: background .2s; }
+    .wcol.cur { background: var(--cur); }
+    .wname { text-align: center; font-weight: 700; }
+    .wcount { text-align: center; font-size: 30px; font-weight: 800; line-height: 1; }
+    .notes { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; min-height: 18px;
+             background: #fff; border-radius: 8px; padding: 5px; align-content: start; }
+
+    /* a note is a small coloured rectangle; a ₹1 coin is a circle */
+    .note { height: 12px; border-radius: 3px; background: var(--c); }
+    .note.coin { height: auto; aspect-ratio: 1; border-radius: 50%; }
+    .note.pop  { animation: pop .3s ease-out; }
+    .note.gone { opacity: .15; }
+    @keyframes pop { 0% { transform: scale(.2); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+    /* the friends: one box each */
+    .friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: 8px; }
+    .friend { background: #fff; border: 2px solid var(--border); border-radius: 10px; padding: 6px 8px; }
+    .fname  { font-weight: 700; font-size: 16px; color: var(--ink-soft); }
+    .ftotal { font-size: 22px; font-weight: 800; }
+    .nowrap { white-space: nowrap; }
+    .fparts { font-size: 14px; color: var(--ink-soft); min-height: 1.3em; line-height: 1.3; }
+    .frow   { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; margin-top: 3px; min-height: 10px; }
+    .frow .note { height: 9px; }
+
+    /* ---------- the written long division ---------- */
+    .ld {
+      display: grid;
+      /* divisor, bracket, one column per place, label */
+      grid-template-columns: 0.9em 0.45em repeat(var(--n), 0.95em) auto;
+      font-size: 32px; font-weight: 800; line-height: 1.15;
+      font-variant-numeric: tabular-nums; text-align: center;
+    }
+    .ld .c { padding: 0 1px; border-radius: 4px; }
+    .ld-wrap { position: relative; }
+    .ld-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .ld .q-lead { color: #c3cad3; }                       /* a 0 at the front: not written */
+    .ld .dividend { border-top: 4px solid var(--ink); }   /* the line over the dividend */
+    .ld .bracket { border-right: 4px solid var(--ink); border-top-right-radius: 14px; }
+    .ld .sub  { color: var(--back); }                     /* what was used (taken away) */
+    .ld .uline { border-bottom: 3px solid var(--ink); }   /* the line under a subtraction */
+    .ld .hl   { background: var(--cur); }                 /* the part being worked on */
+    .ld .down { color: var(--highlight); }                /* the digit "brought down" */
+    .ld .minus { font-size: 24px; color: var(--back); }
+    /* labels may wrap onto two lines, so the panel stays narrow enough to sit beside the money */
+    .ld .lab { font-size: 15px; font-weight: 600; color: var(--accent); text-align: left; line-height: 1.2;
+               padding-left: 10px; max-width: 13em; align-self: center; }
+
+    /* the bring-down callout (replaces the plain message on that step) */
+    .bbl-message.callout { text-align: left; color: var(--ink); background: #fdf3e8; border-left: 6px solid var(--highlight);
+                           border-radius: 8px; padding: 10px 16px; margin-top: 8px; font-size: 21px; }
+    .callout .co-head { font-weight: 800; font-size: 24px; color: var(--highlight); }
+    .callout .co-sum  { font-size: 26px; margin: 4px 0; }
+    .callout .co-tail { font-style: italic; color: var(--ink-soft); }
+
+    /* the closing summary (tab 1) and the end note (tab 2) */
+    .note-box { margin-top: 14px; font-size: 20px; line-height: 1.45; border-left: 5px solid var(--highlight);
+                background: #fdf3e8; padding: 10px 14px; border-radius: 8px; }
+    .note-box ul { margin: 4px 0 0; padding-left: 22px; }
+
+    /* ---------- tab 2: the number lines ---------- */
+    .nl-panel svg { width: 100%; height: auto; display: block; }
+    /* the bar chart of jumps: name | bar | number */
+    .bars { display: grid; grid-template-columns: 5em 1fr 8em; gap: 8px 12px; align-items: center;
+            margin: 6px 0 12px; font-size: 20px; font-weight: 700; }
+    .bar-track { background: #eef1f5; border-radius: 6px; height: 26px; overflow: hidden; }
+    .bar-fill  { height: 100%; width: 0; min-width: 4px; background: var(--c); border-radius: 6px; transition: width .08s linear; }
+    .bar-num   { white-space: nowrap; }
+    .jumps-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 19px; }
+    .jumps-list .chip { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px;
+                        vertical-align: -1px; background: var(--c); }
+  </style>
+</head>
+
+<body>
+<div class="bbl-page">
+
+  <!-- ========================= HEADER ========================= -->
+  <header class="bbl-header">
+    <h1>Long Division: Sharing Money</h1>
+    <p>Share the biggest notes first. Whatever can't be shared is exchanged for smaller notes.</p>
+  </header>
+
+  <!-- ============== CONTROLS ============== -->
+  <div class="bbl-panel">
+    <div class="bbl-row">
+      <div class="bbl-tabs">
+        <button class="bbl-tab active" data-tab="share">Sharing the notes</button>
+        <button class="bbl-tab" data-tab="line">Turbo vs slow (number line)</button>
+      </div>
+      <div class="bbl-divider"></div>
+      <span class="bbl-label">₹</span>
+      <input id="nInput" class="bbl-input" type="number" min="1" max="9999" value="657">
+      <span class="bbl-label">among</span>
+      <input id="dInput" class="bbl-input" type="number" min="2" max="9" value="5">
+      <span class="bbl-label">friends</span>
+      <button id="setUpBtn" class="bbl-btn primary">Set up</button>
+    </div>
+
+    <div class="bbl-row">
+      <!-- tab 1 buttons -->
+      <span id="shareBtns" class="picks">
+        <button id="nextBtn"  class="bbl-btn forward">Next step</button>
+        <button id="allBtn"   class="bbl-btn quiet">Do all steps</button>
+        <button id="againBtn" class="bbl-btn quiet">Start again</button>
+      </span>
+      <!-- tab 2 buttons -->
+      <span id="lineBtns" class="picks hidden">
+        <button id="raceBtn"  class="bbl-btn forward">Race both</button>
+        <button id="stopBtn"  class="bbl-btn back">Stop</button>
+        <button id="resetBtn" class="bbl-btn quiet">Reset</button>
+      </span>
+      <div class="bbl-divider"></div>
+      <!-- quick picks for tab 1: each shows a different case -->
+      <span id="sharePicks" class="picks">
+        <span class="bbl-label">Try:</span>
+        <button class="bbl-btn quiet" data-pick="657,5">657 ÷ 5</button>
+        <button class="bbl-btn quiet" data-pick="542,5">542 ÷ 5</button>
+        <button class="bbl-btn quiet" data-pick="236,4">236 ÷ 4</button>
+        <button class="bbl-btn quiet" data-pick="605,5">605 ÷ 5</button>
+        <button class="bbl-btn quiet" data-pick="1000,8">1000 ÷ 8</button>
+      </span>
+      <!-- quick picks for tab 2: smaller amounts, so every jump is big enough to see.
+           657 ÷ 5 and 1000 ÷ 8 are "the big race". -->
+      <span id="linePicks" class="picks hidden">
+        <span class="bbl-label">Try:</span>
+        <button class="bbl-btn quiet" data-pick="236,4">236 ÷ 4</button>
+        <button class="bbl-btn quiet" data-pick="87,3">87 ÷ 3</button>
+        <button class="bbl-btn quiet" data-pick="657,5">657 ÷ 5</button>
+        <button class="bbl-btn quiet" data-pick="1000,8">1000 ÷ 8</button>
+      </span>
+    </div>
+  </div>
+
+  <!-- ============== READOUT ============== -->
+  <div class="bbl-panel">
+    <div id="readout" class="bbl-readout"></div>
+    <div id="readoutSub" class="bbl-readout-sub"></div>
+    <div id="message" class="bbl-message"></div>
+  </div>
+
+  <!-- ============== TAB 1: SHARING THE NOTES ============== -->
+  <div id="shareTab">
+    <div class="stage">
+      <div class="bbl-panel money-panel">
+        <p class="section-title">Wallet</p>
+        <div id="wallet" class="wallet"></div>
+        <p class="section-title">Friends</p>
+        <div id="friends" class="friends"></div>
+      </div>
+      <div class="bbl-panel written-panel">
+        <p class="section-title">Long division</p>
+        <!-- the grid of digits, with an SVG layer on top for the "bring down" arrow -->
+        <div class="ld-wrap"><div id="ld" class="ld"></div><svg id="ldArrow" class="ld-arrow"></svg></div>
+      </div>
+    </div>
+    <div id="summary" class="note-box hidden"></div>
+  </div>
+
+  <!-- ============== TAB 2: TURBO VS SLOW ============== -->
+  <div id="lineTab" class="hidden">
+    <div class="bbl-panel nl-panel">
+      <svg id="nl" viewBox="0 0 1100 470" aria-label="Two number lines: slow and turbo"></svg>
+      <!-- bar chart: how many jumps each mode has taken (same scale for both) -->
+      <div class="bars">
+        <div class="bar-name">Slow</div>
+        <div class="bar-track"><div id="slowBar" class="bar-fill" style="--c: var(--back)"></div></div>
+        <div id="slowBarNum" class="bar-num"></div>
+        <div class="bar-name">Turbo</div>
+        <div class="bar-track"><div id="turboBar" class="bar-fill" style="--c: var(--forward)"></div></div>
+        <div id="turboBarNum" class="bar-num"></div>
+      </div>
+      <div id="jumpsList" class="jumps-list"></div>
+    </div>
+    <div id="lineEnd" class="note-box hidden"></div>
+  </div>
+</div>
+
+
+<script>
+// =====================================================================
+// Same pattern as the other tools:
+//     a click  ->  change the STATE  ->  draw()  ->  screen redrawn
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. SETTINGS
+// ---------------------------------------------------------------------
+const SETTINGS = {
+  roundTime:  420,    // ms pause after each round of dealing (one note to each friend)
+  dealTime:   120,    // ms between friends within a round
+  exchangeTime: 50,   // ms between notes appearing in an exchange
+  autoPause:  900,    // ms between steps for "Do all steps"
+  tickTime:   100,    // tab 2: ms per jump in the race (BOTH lines jump once per tick:
+                      //   one jump = one step of work, so turbo wins by needing fewer jumps)
+  turboJumpTime: 1300,// tab 2: ms per big jump when Turbo mode runs ON ITS OWN (slow, to explain)
+};
+
+// What a place is called, in money. Index = place (0 = ones).
+const DENOM = [
+  { name: '₹1',    item: 'coin', unit: 'one',      units: 'ones' },
+  { name: '₹10',   item: 'note', unit: 'ten',      units: 'tens' },
+  { name: '₹100',  item: 'note', unit: 'hundred',  units: 'hundreds' },
+  { name: '₹1000', item: 'note', unit: 'thousand', units: 'thousands' },
+];
+const COLOURS = ['var(--p0)', 'var(--p1)', 'var(--p2)', 'var(--p3)'];
+
+
+// ---------------------------------------------------------------------
+// 2. STATE AND HELPERS
+// ---------------------------------------------------------------------
+const S = {
+  tab: 'share',
+  N: 657, d: 5,       // the amount and the number of friends
+  n: 3,               // places in the amount
+  dig: [],            // the amount's digits, ones first
+  // tab 1
+  wallet: [],         // notes in the wallet, per place
+  friend: [],         // friend[f][p] = notes friend f has of place p
+  q: [],              // quotient digit per place (null = not yet)
+  lead: [],           // true where the quotient digit is a 0 at the front
+  leftover: 0,        // notes left over after the last share (in that place)
+  given: 0,           // ₹ each friend has so far
+  rows: [],           // the written lines under the dividend (see makeRow)
+  work: null,         // the row holding the number being worked on (null = the dividend itself)
+  arrow: null,        // place whose digit is being brought down (draws an arrow), or null
+  dividendLabel: '',  // a label next to the dividend line (used for "too small" first digits)
+  hlDividend: [],     // dividend places highlighted (when work is null)
+  steps: [], stepNo: 0, cur: -1,
+  busy: false,
+  // tab 2
+  line: null,         // the number line animation state
+};
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// digitsOf(657, 3) -> [7, 5, 6]   (ones first)
+function digitsOf(x, n) {
+  const d = String(x).split('').reverse().map(Number);
+  while (d.length < n) d.push(0);
+  return d;
+}
+// "3 ₹10 notes", "1 ₹1 coin"
+const notes = (p, c) => `${c} ${DENOM[p].name} ${DENOM[p].item}${c === 1 ? '' : 's'}`;
+const notesWord = p => `${DENOM[p].name} ${DENOM[p].item}s`;
+// "1 hundred", "40 tens"
+const units = (p, c) => `${c} ${c === 1 ? DENOM[p].unit : DENOM[p].units}`;
+
+function setMessage(t) { const m = $('message'); m.classList.remove('warn', 'callout'); m.textContent = t; }
+// the bring-down step's message: an orange-edged callout (html, with a heading and a worked line)
+function setCallout(html) { const m = $('message'); m.classList.remove('warn'); m.classList.add('callout'); m.innerHTML = html; }
+function showWarning(t) { const m = $('message'); m.classList.remove('callout'); m.classList.add('warn'); m.textContent = t; }
+
+
+// ---------------------------------------------------------------------
+// 3. SETTING UP (both tabs use the same two numbers)
+// ---------------------------------------------------------------------
+function setUp() {
+  const N = Math.floor(Number($('nInput').value));
+  const d = Math.floor(Number($('dInput').value));
+  if (d === 0) return showWarning('We cannot share among 0 friends: dividing by 0 has no answer.');
+  if (!(d >= 2 && d <= 9)) return showWarning('Use 2 to 9 friends.');
+  if (!(N >= 1 && N <= 9999)) return showWarning('Use an amount from ₹1 to ₹9999.');
+  stopLine();
+
+  S.N = N; S.d = d;
+  S.n = String(N).length;
+  S.dig = digitsOf(N, S.n);
+
+  // tab 1: the wallet starts as the amount, place by place
+  S.wallet = [...S.dig];
+  S.friend = Array.from({ length: d }, () => Array(S.n).fill(0));
+  S.q = Array(S.n).fill(null);
+  S.lead = Array(S.n).fill(false);
+  S.leftover = 0; S.given = 0;
+  S.rows = []; S.work = null; S.dividendLabel = ''; S.hlDividend = []; S.arrow = null;
+  S.cur = -1; S.stepNo = 0;
+
+  // the plan: share the top place; then for each lower place, gather and share
+  S.steps = [];
+  for (let p = S.n - 1; p >= 0; p--) {
+    if (p < S.n - 1) S.steps.push({ kind: 'gather', p });
+    S.steps.push({ kind: 'share', p });
+  }
+
+  setMessage(`Share ₹${N} among ${d} friends. Start with the biggest notes: one round of ${DENOM[S.n - 1].name} notes hands out ₹${d * 10 ** (S.n - 1)} at once.`);
+  if (S.tab === 'line') setUpLine();
+  draw();
+}
+
+
+// ---------------------------------------------------------------------
+// 4. TAB 1: DRAWING
+// ---------------------------------------------------------------------
+function draw() {
+  const done = S.stepNo >= S.steps.length;
+  const Q = Math.floor(S.N / S.d), R = S.N % S.d;
+  $('readout').textContent = `${S.N} ÷ ${S.d} = ${done || S.tab === 'line' && S.line && S.line.turboDone ? `${Q}, remainder ${R}` : '?'}`;
+  if (S.tab === 'share') {
+    // the running line: amount = friends × (each has so far) + (still in the wallet)
+    $('readoutSub').textContent = `${S.N} = ${S.d} × ${S.given} + ${S.N - S.d * S.given}`;
+    drawWallet(); drawFriends(); drawLD(); drawSummary(done);
+  } else {
+    $('readoutSub').textContent = '';
+  }
+  $('nextBtn').disabled = S.busy || done;
+  $('allBtn').disabled = S.busy || done;
+  $('againBtn').disabled = S.busy;
+  $('setUpBtn').disabled = S.busy;
+  document.querySelectorAll('.bbl-tab, [data-pick]').forEach(b => b.disabled = S.busy);
+}
+
+function noteHTML(p, cls = '') {
+  return `<div class="note ${p === 0 ? 'coin' : ''} ${cls}" style="--c:${COLOURS[p]}"></div>`;
+}
+
+function drawWallet() {
+  const w = $('wallet');
+  w.style.setProperty('--n', S.n);
+  let html = '';
+  for (let p = S.n - 1; p >= 0; p--) {
+    let notesHtml = '';
+    for (let i = 0; i < S.wallet[p]; i++) notesHtml += noteHTML(p);
+    html += `<div class="wcol ${S.cur === p ? 'cur' : ''}" data-p="${p}">
+               <div class="wname">${DENOM[p].name}</div>
+               <div class="notes">${notesHtml}</div>
+               <div class="wcount">${S.wallet[p]}</div>
+             </div>`;
+  }
+  w.innerHTML = html;
+}
+
+function drawFriends() {
+  let html = '';
+  S.friend.forEach((f, i) => {
+    const total = f.reduce((a, c, p) => a + c * 10 ** p, 0);
+    let rows = '';
+    for (let p = S.n - 1; p >= 0; p--) {
+      let ns = '';
+      for (let k = 0; k < f[p]; k++) ns += noteHTML(p);
+      rows += `<div class="frow" data-p="${p}">${ns}</div>`;
+    }
+    // how the total is made up, place by place, as the sharing goes on
+    // (from the first place that gave something; places not reached yet are left out)
+    const parts = [];
+    let started = false;
+    for (let p = S.n - 1; p >= 0; p--) {
+      const reached = S.q[p] !== null || S.cur === p;
+      if (f[p] > 0) started = true;
+      // each part in its own span, so a line break never splits "3 × ₹10"
+      if (started && reached) parts.push(`<span class="nowrap">${f[p]} × ${DENOM[p].name}</span>`);
+    }
+    html += `<div class="friend" data-f="${i}"><div class="fname">Friend ${i + 1}</div>
+             <div class="ftotal">₹${total}</div>${rows}</div>`;
+    // SWITCHED OFF for now (the Summary already says it): a line under the total
+    // showing how it is made up, e.g. "1 × ₹100 + 3 × ₹10". To switch it back on,
+    // put this line back between the ftotal div and ${rows} above:
+    //     <div class="fparts">${parts.join(' + ')}</div>
+  });
+  $('friends').innerHTML = html;
+}
+
+// Make a written row: digits at places, e.g. {2: '1', 1: '5'}.
+function makeRow(kind, cells = {}, label = '') { return { kind, cells, label, hl: [], down: [], uline: [] }; }
+
+// The written long division:
+//   quotient on top, then  d ) dividend,  then the working rows.
+function drawLD() {
+  const el = $('ld');
+  el.style.setProperty('--n', S.n);
+  const c = (inner, cls = '') => `<div class="c ${cls}">${inner}</div>`;
+  let html = '';
+
+  // quotient row
+  html += c('') + c('');
+  for (let p = S.n - 1; p >= 0; p--) {
+    const v = S.q[p];
+    html += c(v === null ? '' : v, S.lead[p] ? 'q-lead' : '');
+  }
+  html += c('', 'lab');
+
+  // divisor ) dividend
+  html += c(S.d) + c('', 'bracket');
+  for (let p = S.n - 1; p >= 0; p--) {
+    html += `<div class="c dividend ${S.hlDividend.includes(p) ? 'hl' : ''}" data-dp="${p}">${S.dig[p]}</div>`;
+  }
+  html += `<div class="lab">${S.dividendLabel}</div>`;
+
+  // working rows
+  S.rows.forEach(r => {
+    // a subtraction gets a small minus just left of its first digit
+    // (in the bracket column when it starts at the biggest place)
+    const top = Math.max(...Object.keys(r.cells).map(Number), -1);
+    html += c('') + c(r.kind === 'sub' && top === S.n - 1 ? '<span class="minus">−</span>' : '');
+    for (let p = S.n - 1; p >= 0; p--) {
+      let inner = r.cells[p] ?? '';
+      if (r.kind === 'sub' && p === top + 1) inner = '<span class="minus">−</span>';
+      const cls = [r.kind === 'sub' ? 'sub' : '', r.uline.includes(p) ? 'uline' : '',
+                   r.hl.includes(p) ? 'hl' : '', r.down.includes(p) ? 'down' : ''].join(' ');
+      html += r.down.includes(p) ? `<div class="c ${cls}" data-down="1">${inner}</div>` : c(inner, cls);
+    }
+    html += `<div class="lab">${r.label}</div>`;
+  });
+  el.innerHTML = html;
+  drawArrow();
+}
+
+// The "bring down" arrow: from the digit in the dividend straight down to where it lands.
+// The positions are measured from the drawn grid, then a dashed orange arrow is drawn on the SVG layer.
+function drawArrow() {
+  const svg = $('ldArrow');
+  svg.innerHTML = '';
+  if (S.arrow === null) return;
+  const from = document.querySelector(`#ld [data-dp="${S.arrow}"]`);
+  const to = document.querySelector('#ld [data-down="1"]');
+  if (!from || !to) return;
+  const box = svg.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const x = a.left + a.width / 2 - box.left;
+  const y1 = a.bottom - box.top + 2, y2 = b.top - box.top - 2;
+  svg.innerHTML = `
+    <defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" viewBox="0 0 10 10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--highlight)"/></marker></defs>
+    <line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="var(--highlight)" stroke-width="3"
+          stroke-dasharray="6 5" marker-end="url(#ah)"/>`;
+}
+
+// The closing summary, under the stage.
+function drawSummary(done) {
+  const box = $('summary');
+  box.classList.toggle('hidden', !done);
+  if (!done) return;
+  const Q = Math.floor(S.N / S.d), R = S.N % S.d;
+  // each friend gets: 1 hundred + 3 tens + 1 one  (zeros at the front left out)
+  const parts = [];
+  let started = false;
+  for (let p = S.n - 1; p >= 0; p--) {
+    if (S.q[p] > 0) started = true;
+    if (started) parts.push(units(p, S.q[p]));
+  }
+  // the big jumps: friends × each place's share, for the places that gave something
+  const jumps = [];
+  for (let p = S.n - 1; p >= 0; p--) if (S.q[p] > 0) jumps.push(S.d * S.q[p] * 10 ** p);
+  const jumpSum = jumps.reduce((a, b) => a + b, 0);
+  const leadNote = S.lead.some(x => x)
+    ? `<li>A 0 at the front is not written: ${S.q.slice().reverse().join('')} is just ${Q}.</li>` : '';
+  box.innerHTML = `<b>Summary</b><ul>
+    <li>Each friend gets: ${parts.join(' + ') || '0'} = ₹${Q}</li>
+    <li>Big jumps taken: ${jumps.join(' + ') || '0'}${jumps.length > 1 ? ` = ${jumpSum}` : ''}
+        (just ${jumps.length} step${jumps.length === 1 ? '' : 's'} instead of ${Q} repeated subtractions of ${S.d}!)</li>
+    <li>Remainder: ₹${R}${R ? ` (less than ${S.d}, so no friend can get another whole rupee)` : ' (shared out exactly)'}</li>
+    <li>Check: ${S.d} × ${Q} + ${R} = ${S.N}</li>
+    ${leadNote}</ul>`;
+}
+
+// make the last k notes in a wallet column, or in some friends' rows, pop
+function popWallet(p, from, to) {
+  if (reduceMotion) return;
+  const col = document.querySelector(`.wcol[data-p="${p}"] .notes`);
+  if (!col) return;
+  const ns = col.querySelectorAll('.note');
+  for (let i = from; i < to; i++) if (ns[i]) ns[i].classList.add('pop');
+}
+function popFriend(f, p) {
+  if (reduceMotion) return;
+  const row = document.querySelector(`.friend[data-f="${f}"] .frow[data-p="${p}"]`);
+  const last = row && row.lastElementChild;
+  if (last) last.classList.add('pop');
+}
+
+
+// ---------------------------------------------------------------------
+// 5. TAB 1: THE STEPS
+// ---------------------------------------------------------------------
+async function nextStep() {
+  if (S.busy || S.stepNo >= S.steps.length) return;
+  const step = S.steps[S.stepNo];
+  S.busy = true; draw();
+  try {
+    if (step.kind === 'share')  await doShare(step.p);
+    if (step.kind === 'gather') await doGather(step.p);
+    S.stepNo++;
+    if (S.stepNo >= S.steps.length) S.cur = -1;
+  } finally {
+    S.busy = false;   // never leave the page locked
+    draw();
+  }
+}
+
+// SHARE place p: deal the notes in rounds, one to each friend per round.
+async function doShare(p) {
+  S.cur = p;
+  const d = S.d, H = S.wallet[p];
+  const q = Math.floor(H / d), L = H - q * d;
+  const higherAllZero = S.q.slice(p + 1).every(v => v === 0 || v === null);
+  const isLead = q === 0 && higherAllZero;
+  draw();
+
+  // the deal, round by round
+  for (let r = 0; r < q; r++) {
+    for (let f = 0; f < d; f++) {
+      S.wallet[p]--; S.friend[f][p]++;
+      draw(); popFriend(f, p);
+      await wait(SETTINGS.dealTime);
+    }
+    await wait(SETTINGS.roundTime);
+  }
+
+  S.q[p] = q;
+  S.lead[p] = isLead;
+  S.given += q * 10 ** p;
+  S.leftover = L;
+
+  // ---- the written division ----
+  if (q > 0) {
+    // what was used, under the number being worked on, ending at place p
+    const used = String(d * q);
+    const sub = makeRow('sub', {}, `← ${d} friends × ₹${q * 10 ** p}`);
+    [...used].reverse().forEach((ch, i) => { sub.cells[p + i] = ch; sub.uline.push(p + i); });
+    // the line goes under the whole number being worked on
+    const workTop = S.work ? Math.max(...Object.keys(S.work.cells).map(Number)) : S.n - 1;
+    for (let i = p; i <= workTop; i++) if (!sub.uline.includes(i)) sub.uline.push(i);
+    S.rows.push(sub);
+    // what is left, at place p
+    const left = makeRow('rem', { [p]: String(L) });
+    if (p === 0) left.label = '← remainder';
+    S.rows.push(left);
+    S.work = left;
+  } else if (p === 0) {
+    // nothing shared in the ones: what is there is the remainder
+    if (S.work) S.work.label = '← remainder';
+    else S.dividendLabel = '← remainder';
+  }
+  // clear the "being worked on" marks
+  S.rows.forEach(r => { r.hl = []; r.down = []; });
+  S.hlDividend = [];
+  S.arrow = null;
+
+  // ---- the message: one of a few cases ----
+  let msg;
+  if (q > 0) {
+    msg = `${notes(p, H)}, ${d} friends: ${q} round${q === 1 ? '' : 's'}, so ${q} each. Write ${q}. `
+        + `Used ${d} × ${q} = ${d * q} (₹${d * q * 10 ** p}).`;
+  } else if (H > 0) {
+    msg = `Only ${notes(p, H)}: not enough to give one to each of the ${d} friends. Each gets 0 ${DENOM[p].units}. Write 0.`;
+  } else {
+    msg = `No ${notesWord(p)} to share. Each gets 0 ${DENOM[p].units}. Write 0.`;
+  }
+  if (p > 0) msg += L > 0 ? ` ${notes(p, L)} left over.` : ' Nothing left over.';
+  else msg += L > 0
+    ? ` ${notes(0, L)} left: fewer than ${d}, not enough for another round. Remainder ${L}.`
+    : ' Shared out exactly: no remainder.';
+  setMessage(msg);
+}
+
+// GATHER place p: exchange the leftover notes from place p + 1 into 10 each,
+// and put them with the notes already here. This IS "bring down".
+async function doGather(p) {
+  S.cur = p;
+  const L = S.leftover, D = S.dig[p];
+  const H = 10 * L + D;
+  draw();
+
+  if (L > 0) {
+    // the leftover notes go, one at a time...
+    for (let i = 0; i < L; i++) { S.wallet[p + 1]--; draw(); await wait(SETTINGS.exchangeTime * 4); }
+    // ...and 10 smaller notes arrive for each
+    for (let i = 0; i < 10 * L; i++) {
+      S.wallet[p]++; draw(); popWallet(p, S.wallet[p] - 1, S.wallet[p]);
+      await wait(SETTINGS.exchangeTime);
+    }
+  }
+
+  // ---- the written division ----
+  const exch = L > 0 ? `← ${units(p + 1, L)} = ${10 * L} ${DENOM[p].units}, + ${D} = ${H} ${DENOM[p].units}` : '';
+  if (S.work) {
+    // bring the digit down next to the number being worked on
+    S.work.cells[p] = String(D);
+    S.work.down = [p];
+    S.work.hl = Object.keys(S.work.cells).map(Number);
+    S.work.label = exch;
+  } else {
+    // nothing written yet (the first places were too small): the number being
+    // worked on is the start of the dividend itself
+    S.hlDividend = [];
+    for (let i = S.n - 1; i >= p; i--) S.hlDividend.push(i);
+    S.dividendLabel = exch;
+  }
+
+  // ---- the message: a highlighted callout, because this is the step that needs explaining ----
+  const U = DENOM[p].units;
+  let head, why, sum;
+  if (L > 0) {
+    head = 'Bringing down = exchanging';
+    why = `${L} ${DENOM[p + 1].name} note${L === 1 ? '' : 's'} can't be shared among ${S.d} friends, so exchange `
+        + `${L === 1 ? 'it' : 'them'} for ${notes(p, 10 * L)}.`;
+    sum = `${units(p + 1, L)} + ${D} ${U} = ${10 * L} ${U} + ${D} ${U} = <b>${H} ${U}</b>`;
+  } else {
+    head = 'Bringing down';
+    why = `Nothing left over from the ${DENOM[p + 1].units}, so nothing to exchange.`;
+    sum = `Just the ${D} ${U} already here: <b>${H} ${U}</b>`;
+  }
+  setCallout(`<div class="co-head">${head}</div><div>${why}</div><div class="co-sum">${sum}</div>`
+           + `<div class="co-tail">This is what “bring down the ${D}” means.</div>`);
+  S.arrow = S.work ? p : null;   // the arrow in the written division (none if nothing is written yet)
+}
+
+async function doAll() {
+  while (S.stepNo < S.steps.length) {
+    await nextStep();
+    if (S.stepNo < S.steps.length) { S.busy = true; draw(); await wait(SETTINGS.autoPause); S.busy = false; }
+  }
+  draw();
+}
+
+
+// ---------------------------------------------------------------------
+// 6. TAB 2: THE NUMBER LINES
+// Both lines go from 0 (left) to the amount (right). Jumps go to the left.
+//   SLOW : jumps of d, one at a time
+//   TURBO: one jump per place that gave something: d × (that place's share)
+// Small jumps are coloured by the big jump they belong to.
+// ---------------------------------------------------------------------
+const NL = { W: 1100, m: 50, ySlow: 160, yTurbo: 390, arcMax: 70 };   // arcMax: tallest arc (px)
+const SVGNS = 'http://www.w3.org/2000/svg';
+let lineCancel = false;
+
+function xOf(v) { return NL.m + (v / S.N) * (NL.W - 2 * NL.m); }
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// the big jumps, biggest first: [{p, q, size, small}]
+function turboChunks() {
+  const dig = digitsOf(S.N, S.n), out = [];
+  let rem = 0;
+  for (let p = S.n - 1; p >= 0; p--) {
+    const H = rem * 10 + dig[p], q = Math.floor(H / S.d);
+    rem = H - q * S.d;
+    if (q > 0) out.push({ p, q, size: S.d * q * 10 ** p, small: q * 10 ** p });
+  }
+  return out;
+}
+
+function setUpLine() {
+  stopLine();
+  const svg = $('nl');
+  svg.innerHTML = '';
+  const chunks = turboChunks();
+  S.line = { chunks, slowCount: 0, slowPos: S.N, turboCount: 0, turboPos: S.N,
+             slowDone: false, turboDone: false };
+
+  // the two lines, with their names
+  [[NL.ySlow, 'Slow mode (basic division): jumps of ' + S.d],
+   [NL.yTurbo, 'Turbo mode (long division): big jumps']].forEach(([y, name]) => {
+    svg.appendChild(svgEl('line', { x1: NL.m, y1: y, x2: NL.W - NL.m, y2: y, stroke: 'var(--line)', 'stroke-width': 3 }));
+    svg.appendChild(svgEl('text', { x: NL.m, y: y - 110, 'font-size': 22, 'font-weight': 700, fill: 'var(--ink)' }, name));
+    // 0 and the amount
+    [[0, '0'], [S.N, String(S.N)]].forEach(([v, t]) => {
+      svg.appendChild(svgEl('line', { x1: xOf(v), y1: y - 8, x2: xOf(v), y2: y + 8, stroke: 'var(--line)', 'stroke-width': 3 }));
+      svg.appendChild(svgEl('text', { x: xOf(v), y: y + 32, 'text-anchor': 'middle', 'font-size': 20, fill: 'var(--ink)' }, t));
+    });
+  });
+  // groups to draw into
+  ['slowArcs', 'turboArcs', 'marks'].forEach(id => svg.appendChild(svgEl('g', { id })));
+  // counters
+  svg.appendChild(svgEl('text', { id: 'slowCounter', x: NL.W - NL.m, y: NL.ySlow - 110, 'text-anchor': 'end', 'font-size': 22, 'font-weight': 700, fill: 'var(--back)' }, ''));
+  svg.appendChild(svgEl('text', { id: 'turboCounter', x: NL.W - NL.m, y: NL.yTurbo - 110, 'text-anchor': 'end', 'font-size': 22, 'font-weight': 700, fill: 'var(--forward)' }, ''));
+  // markers ("you are here")
+  svg.appendChild(svgEl('circle', { id: 'slowDot', cx: xOf(S.N), cy: NL.ySlow, r: 6, fill: 'var(--accent)' }));
+  svg.appendChild(svgEl('circle', { id: 'turboDot', cx: xOf(S.N), cy: NL.yTurbo, r: 6, fill: 'var(--accent)' }));
+
+  $('jumpsList').innerHTML = '';
+  $('lineEnd').classList.add('hidden');
+  updateCounters();
+  setMessage(`Two ways to jump back from ${S.N} towards 0 in ${S.d}s. Press Race both.`);
+  lineButtons();
+}
+
+function updateCounters() {
+  const K = Math.floor(S.N / S.d), L = S.line;
+  $('slowCounter').textContent = `Jumps: ${L.slowCount} of ${K}`;
+  $('turboCounter').textContent = `Jumps: ${L.turboCount} of ${L.chunks.length}`;
+  // the bars use the same scale: the slow line's total number of jumps
+  $('slowBar').style.width  = `${(100 * L.slowCount) / K}%`;
+  $('turboBar').style.width = `${(100 * L.turboCount) / K}%`;
+  $('slowBarNum').textContent  = `${L.slowCount} jump${L.slowCount === 1 ? '' : 's'}`;
+  $('turboBarNum').textContent = `${L.turboCount} jump${L.turboCount === 1 ? '' : 's'}${L.turboDone ? ', done' : ''}`;
+}
+
+// a jump arc from a to b (b < a) on the line at height y
+function arc(a, b, y, colour, width) {
+  const x1 = xOf(a), x2 = xOf(b), h = Math.min(NL.arcMax, Math.max(5, (x1 - x2) * 0.45));
+  return svgEl('path', { d: `M ${x1} ${y} Q ${(x1 + x2) / 2} ${y - 2 * h} ${x2} ${y}`,
+                         fill: 'none', stroke: colour, 'stroke-width': width, 'stroke-linecap': 'round' });
+}
+
+// which big jump does small jump number k (0, 1, 2 ...) belong to?
+function chunkOfSmall(k) {
+  let total = 0;
+  for (const c of S.line.chunks) { total += c.small; if (k < total) return c; }
+  return S.line.chunks[S.line.chunks.length - 1];
+}
+
+async function runSlow() {
+  const L = S.line, K = Math.floor(S.N / S.d);
+
+  const g = $('slowArcs');
+  while (L.slowCount < K && !lineCancel) {
+    const c = chunkOfSmall(L.slowCount);
+    g.appendChild(arc(L.slowPos, L.slowPos - S.d, NL.ySlow, COLOURS[c.p], 2));
+    L.slowPos -= S.d; L.slowCount++;
+    $('slowDot').setAttribute('cx', xOf(L.slowPos));
+    updateCounters();
+    await wait(SETTINGS.tickTime);
+  }
+  if (L.slowCount >= K && !L.slowDone) {
+    L.slowDone = true;
+    endMark(NL.ySlow, L.slowPos);
+  }
+}
+
+// fast = true in the race: one big jump per tick, like the slow line
+async function runTurbo(fast = false) {
+  const jumpTime = fast ? SETTINGS.tickTime : SETTINGS.turboJumpTime;
+  const L = S.line, g = $('turboArcs');
+  while (L.turboCount < L.chunks.length && !lineCancel) {
+    const c = L.chunks[L.turboCount];
+    const path = arc(L.turboPos, L.turboPos - c.size, NL.yTurbo, COLOURS[c.p], 6);
+    g.appendChild(path);
+    // draw the arc gradually (the stroke-dash trick)
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = len;
+    if (!reduceMotion) {
+      await path.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+                         { duration: jumpTime * 0.7, easing: 'ease-in-out' }).finished;
+    }
+    // label the jump with its size (only if the arc is wide enough; the list below always has it)
+    const w = xOf(L.turboPos) - xOf(L.turboPos - c.size);
+    const mid = (xOf(L.turboPos) + xOf(L.turboPos - c.size)) / 2;
+    const h = Math.min(NL.arcMax, Math.max(5, w * 0.45));
+    if (w >= 36) g.appendChild(svgEl('text', { x: mid, y: NL.yTurbo - h - 8, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 800, fill: COLOURS[c.p] }, c.size));
+    L.turboPos -= c.size; L.turboCount++;
+    $('turboDot').setAttribute('cx', xOf(L.turboPos));
+    // the landing spot, unless it would sit on top of 0 or the last landing label
+    const xl = xOf(L.turboPos);
+    if (xl - xOf(0) >= 34 && (L.lastLabelX === undefined || L.lastLabelX - xl >= 34)) {
+      g.appendChild(svgEl('text', { x: xl, y: NL.yTurbo + 32, 'text-anchor': 'middle', 'font-size': 18, fill: 'var(--ink-soft)' }, L.turboPos));
+      L.lastLabelX = xl;
+    }
+    // the two readings of this jump
+    const item = document.createElement('div');
+    item.innerHTML = `<span class="chip" style="--c:${COLOURS[c.p]}"></span>`
+      + `<b>Jump of ${c.size}</b> = ${S.d} × ${c.small} → ${c.small} small jump${c.small === 1 ? '' : 's'} of ${S.d} at once.`
+      + ` &nbsp; ${c.size} ÷ ${S.d} = <b>${c.small}</b> each for ${S.d} friends.`;
+    $('jumpsList').appendChild(item);
+    updateCounters();
+    await wait(jumpTime * 0.3);
+  }
+  if (L.turboCount >= L.chunks.length && !L.turboDone) {
+    L.turboDone = true;
+    updateCounters();
+    endMark(NL.yTurbo, L.turboPos);
+    showLineEnd();
+  }
+}
+
+// mark where a line stopped
+function endMark(y, pos) {
+  // written under the line, below the numbers, so it never sits on an arc
+  $('marks').appendChild(svgEl('text', { x: xOf(pos), y: y + 58, 'font-size': 18, fill: 'var(--highlight)', 'font-weight': 700 },
+    pos > 0 ? `stops at ${pos}` : 'lands on 0'));
+}
+
+function showLineEnd() {
+  const L = S.line, Q = Math.floor(S.N / S.d), R = S.N % S.d;
+  const box = $('lineEnd');
+  box.classList.remove('hidden');
+  const sizes = L.chunks.map(c => `${c.size} ÷ ${S.d}`).join(' + ');
+  const smalls = L.chunks.map(c => c.small).join(' + ');
+  box.innerHTML = `<b>${S.N - R} ÷ ${S.d} = ${sizes} = ${smalls} = ${Q}</b>${R ? `, and ${R} is left over (less than ${S.d}: one more jump of ${S.d} would pass 0).` : '.'}`
+    + `<br>Turbo mode took ${L.chunks.length} jump${L.chunks.length === 1 ? '' : 's'}; slow mode takes ${Q}. Same answer.`;
+  draw();
+}
+
+let lineRunning = false;
+async function runLine(which) {
+  if (lineRunning) return;
+  lineRunning = true; lineCancel = false; lineButtons();
+  setMessage(which === 'both' ? 'Both start together…' : which === 'slow' ? 'One jump of ' + S.d + ' at a time…' : 'Big jumps, biggest first…');
+  try {
+    if (which === 'both') await Promise.all([runSlow(), runTurbo(true)]);
+    if (which === 'slow') await runSlow();
+    if (which === 'turbo') await runTurbo();
+  } finally {
+    lineRunning = false; lineButtons();
+    if (!lineCancel) setMessage(S.line.slowDone && S.line.turboDone ? 'Both lines land on the same spot.' : 'Done.');
+  }
+}
+function stopLine() { lineCancel = true; }
+function lineButtons() {
+  const L = S.line;
+  // Race runs once; press Reset to race again
+  $('raceBtn').disabled = lineRunning || !L || L.slowCount > 0 || L.turboCount > 0;
+  $('stopBtn').disabled = !lineRunning;
+  $('resetBtn').disabled = lineRunning;
+  $('setUpBtn').disabled = lineRunning;
+  document.querySelectorAll('.bbl-tab, [data-pick]').forEach(b => b.disabled = lineRunning);
+}
+
+
+// ---------------------------------------------------------------------
+// 7. WIRING
+// ---------------------------------------------------------------------
+document.querySelectorAll('[data-tab]').forEach(tab => {
+  tab.onclick = () => {
+    if (S.busy || lineRunning) return;
+    S.tab = tab.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('active', t === tab));
+    $('shareTab').classList.toggle('hidden', S.tab !== 'share');
+    $('lineTab').classList.toggle('hidden', S.tab !== 'line');
+    $('shareBtns').classList.toggle('hidden', S.tab !== 'share');
+    $('lineBtns').classList.toggle('hidden', S.tab !== 'line');
+    $('sharePicks').classList.toggle('hidden', S.tab !== 'share');
+    $('linePicks').classList.toggle('hidden', S.tab !== 'line');
+    // the first time tab 2 is opened, it starts on 236 ÷ 4 (every jump visible);
+    // after that, whatever numbers are set carry over between the tabs
+    if (S.tab === 'line' && !S.lineOpened) {
+      S.lineOpened = true;
+      $('nInput').value = 236; $('dInput').value = 4;
+    }
+    setUp();
+  };
+});
+document.querySelectorAll('[data-pick]').forEach(b => {
+  b.onclick = () => {
+    if (S.busy || lineRunning) return;
+    const [N, d] = b.dataset.pick.split(',');
+    $('nInput').value = N; $('dInput').value = d;
+    setUp();
+  };
+});
+$('setUpBtn').onclick = setUp;
+$('againBtn').onclick = setUp;
+$('nextBtn').onclick  = nextStep;
+$('allBtn').onclick   = doAll;
+$('raceBtn').onclick  = () => runLine('both');
+$('stopBtn').onclick  = stopLine;
+$('resetBtn').onclick = () => { setUpLine(); draw(); };
+['nInput', 'dInput'].forEach(id =>
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') setUp(); }));
+
+setUp();
+</script>
+</body>
+</html>

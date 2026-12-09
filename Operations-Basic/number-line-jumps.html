@@ -39,7 +39,22 @@
         are the same relationship, read in two directions.
 
   Multiply / Divide   (equal jumps)
-    • Multiplication: 4 jumps of 7 from 0 land on 28  (4 × 7).
+    • Both are typed as the operation itself:  [4] × [7]  and  [28] ÷ [7].
+      Same rule as in array-grid.html: in 4 × 7 the FIRST number is how
+      many times (how many jumps), the SECOND is the size of each jump.
+      A phrase under the boxes reads it out, and changes as you type:
+        4 jumps of 7 · A jump of 7 taken 4 times
+        Starting at 30, how many jumps of 7 can you make towards 0
+        without going past it? Does it land exactly on 0?
+    • Divide starts with the marker AT the dividend (30) and 0 marked in
+      orange as the target, before any jump is made.
+    • At the end the first line answers the follow-up question:
+        Yes, it lands exactly on 0 ...      (28 ÷ 7)
+        No: it stops at 2, so 2 is left over.  (30 ÷ 7)
+      (That dividing exactly would need new kinds of numbers is left for
+      the teacher to say in class.)
+    • Multiplication: 4 jumps of 7 from 0 land on 28. The readout adds as
+      it goes (7 + 7 = 14 ...) and ends with  4 × 7 = 7 + 7 + 7 + 7 = 28.
     • Division as REPEATED SUBTRACTION: start at 28 and jump back by 7
       while a full jump still fits. The number of jumps is the answer:
         28 → 21 → 14 → 7 → 0      28 − 7 − 7 − 7 − 7 = 0, so 28 ÷ 7 = 4
@@ -566,6 +581,16 @@ body {
        green or red like the jumps */
     .op-sign         { font-size: 26px; font-weight: 800; min-width: 0.7em; text-align: center; }
     .op-sign.forward { color: var(--forward); }
+    /* × and ÷ have no direction colour: plain ink */
+
+    /* the phrase under [4] × [7] and [28] ÷ [7], read out in words */
+    .phrase { font-size: 20px; font-weight: 700; color: var(--accent); white-space: pre-line; }
+             /* pre-line: a "\n" in the text starts a new line (Divide's follow-up question) */
+
+    /* Divide's message under the drawing is longer (the answer, the names,
+       the rule), so in Divide the drawing gives up a little more height.
+       The script puts the class "ex-divide" on <body> while Divide is chosen. */
+    body.ex-divide .bbl-stage svg { max-height: max(240px, calc(100vh - 370px)); }
     .op-sign.back    { color: var(--back); }
 
     /* Cap the drawing's height so the readout and hints underneath stay on
@@ -714,32 +739,42 @@ body {
         <button id="pathUndoBtn" class="bbl-btn quiet">Undo last jump</button>
       </div>
 
-      <!-- ---------- Multiply ---------- -->
+      <!-- ---------- Multiply:  [4] × [7] ----------
+           first box: how many jumps; second box: the size of each jump
+           (the same order as in array-grid.html) -->
       <div id="multiplyRow" class="bbl-row hidden">
-        <span class="bbl-label">Jump size</span>
-        <input id="eqSizeInput" class="bbl-input" type="number" min="0" value="7">
-        <span class="bbl-label">Number of jumps</span>
         <input id="eqCountInput" class="bbl-input" type="number" min="0" value="4">
-        <button id="makeJumpsBtn" class="bbl-btn forward">Make the jumps (×)</button>
+        <span class="op-sign">×</span>
+        <input id="eqSizeInput" class="bbl-input" type="number" min="0" value="7">
+        <button id="makeJumpsBtn" class="bbl-btn forward">Make the jumps</button>
 
         <div class="bbl-divider"></div>
 
         <button id="clearMulBtn" class="bbl-btn quiet">Clear</button>
       </div>
+      <!-- the multiplication in words, e.g. "4 jumps of 7 · A jump of 7 taken 4 times" -->
+      <div id="multiplyPhraseRow" class="bbl-row hidden">
+        <span id="mulPhrase" class="phrase"></span>
+      </div>
 
       <!-- ---------- Divide ---------- -->
       <!-- Its "Jump size" box always shows the same number as the one in
            Multiply (the script keeps the two in step). -->
+      <!--          [28] ÷ [7]: first box is where you start, second is the jump size -->
       <div id="divideRow" class="bbl-row hidden">
-        <span class="bbl-label">Start from</span>
         <input id="eqStartInput" class="bbl-input" type="number" min="0" value="28">
-        <span class="bbl-label">Jump size</span>
+        <span class="op-sign">÷</span>
         <input id="divSizeInput" class="bbl-input" type="number" min="0" value="7">
-        <button id="howManyBtn" class="bbl-btn back">How many jumps back to 0? (÷)</button>
+        <button id="howManyBtn" class="bbl-btn back">Jump back towards 0</button>
 
         <div class="bbl-divider"></div>
 
         <button id="clearDivBtn" class="bbl-btn quiet">Clear</button>
+      </div>
+      <!-- the division as a question, e.g. "Starting at 30, how many jumps of 7 can
+           you make towards 0 without going past it? Does it land exactly on 0?" -->
+      <div id="dividePhraseRow" class="bbl-row hidden">
+        <span id="divPhrase" class="phrase"></span>
       </div>
     </div>
 
@@ -1481,6 +1516,23 @@ function resetEqual() {
   state.leftover = null;
 }
 
+// Divide's starting picture: the marker sits AT the dividend (say 30),
+// nothing jumped yet, and 0 is marked in orange as the target. So the
+// question "how many jumps towards 0?" starts from where you can see it.
+// It is redrawn as the numbers are typed. (If the start number isn't on
+// the line yet, the marker just waits at 0; pressing the button explains.)
+function previewDivide() {
+  if (state.exercise !== "divide" || state.busy) return;
+  resetEqual();
+  const start = readWhole("eqStartInput");
+  if (start !== null && start <= state.range.max) {
+    state.start = state.position = start;
+  }
+  state.target = 0;
+  drawAll();
+  showReadout("", "");
+}
+
 // (The key idea in the sidebar stays: it belongs to the exercise, not to
 // what is drawn.)
 function clearEqual() {
@@ -1510,7 +1562,7 @@ async function makeJumps() {
 
   // Zero cases: no jumps, or jumps of 0, take you nowhere
   if (size === 0 || count === 0) {
-    showReadout(`${count} jumps of ${size}: ${count} × ${size} = 0`,
+    showReadout(`${count} × ${size} = 0`,
                 size === 0 ? "Jumps of 0 never move you, however many you make."
                            : "No jumps at all: you stay at 0.");
     return;
@@ -1526,12 +1578,52 @@ async function makeJumps() {
     state.jumps.push({ from: from, to: to });
     state.position = to;
     drawAll();
-    showReadout(`Jumps made: ${i + 1}`, `Now at ${to}`);
+    // the sum so far, e.g. "7 + 7 = 14", and "A jump of 7 taken 2 times so far"
+    // (after the first jump just "7", not "7 = 7")
+    showReadout(i === 0 ? `${size}` : repeatedSum(size, i + 1) + ` = ${to}`, "");
+    showSkipCount(size, i + 1);
   }
   setBusy(false);
 
-  showReadout(repeatedSum(size, count) + ` = ${size * count}`,
-              `${count} jumps of ${size}:  ${count} × ${size} = ${size * count}`);
+  // e.g.  4 × 7 = 7 + 7 + 7 + 7 = 28   |   Skip counting by 7: 7, 14, 21, 28
+  showReadout(`${count} × ${size} = ` + repeatedSum(size, count) + ` = ${size * count}`, "");
+  showSkipCount(size, count);
+}
+
+// The small readout line: "Skip counting by 7: 7, 14, 21, 28", with
+// "Skip counting" in bold. These are the numbers the marker landed on.
+// With many jumps the middle is shortened: "7, 14, 21, …, 84, 91".
+function showSkipCount(size, howMany) {
+  let landings = [];
+  for (let k = 1; k <= howMany; k++) landings.push(size * k);
+  if (landings.length > 10) {
+    landings = landings.slice(0, 3).concat(["…"], landings.slice(-2));
+  }
+  readoutSub.textContent = "";
+  const bold = document.createElement("strong");
+  bold.textContent = "Skip counting";
+  readoutSub.append(bold, ` by ${size}: ` + landings.map(v => (v === "…" ? v : fmt(v))).join(", "));
+}
+
+// "taken 3 times", or "taken 1 time"
+function takenWords(n) {
+  return `taken ${n} time${n === 1 ? "" : "s"}`;
+}
+
+// The phrases under the boxes, kept up to date as the numbers are typed.
+//   Multiply:  "4 jumps of 7 · A jump of 7 taken 4 times"
+//   Divide:    "Starting at 30, how many jumps of 7 can you make towards 0
+//               without going past it? Does it land exactly on 0?"
+// (A box that isn't a whole number yet shows "?".)
+function updatePhrases() {
+  const n = id => { const v = readWhole(id); return v === null ? "?" : v; };
+  const count = n("eqCountInput"), size = n("eqSizeInput");
+  document.getElementById("mulPhrase").textContent =
+    `${count} jump${count === 1 ? "" : "s"} of ${size}   ·   A jump of ${size} ` +
+    (typeof count === "number" ? takenWords(count) : "taken ? times");
+  document.getElementById("divPhrase").textContent =
+    `Starting at ${n("eqStartInput")}, how many jumps of ${n("divSizeInput")} can you make ` +
+    "towards 0 without going past it?\nDoes it land exactly on 0?";
 }
 
 // "7 + 7 + 7 + 7", shortened when there are many jumps:
@@ -1564,6 +1656,7 @@ async function howManyJumps() {
   resetEqual();
   state.start = start;
   state.position = start;
+  state.target = 0;                // 0 in orange: where the jumps are heading
   drawAll();
   say("");
   showKeyIdea("divide");
@@ -1600,7 +1693,9 @@ async function howManyJumps() {
 
   const left = state.position;     // what is left when no full jump fits
 
-  // remember the result; shade what is left (if anything) from 0 to the marker
+  // remember the result; shade what is left (if anything) from 0 to the marker.
+  // The orange "target 0" goes away now: the remainder bracket uses that spot.
+  state.target = null;
   state.division = { start: start, size: size, count: count, left: left };
   if (left > 0) state.leftover = { from: 0, to: left };
   drawAll();
@@ -1624,8 +1719,21 @@ function showDivisionResult() {
   writeWithTerms(readoutSub,
     `Dividend ${start},  divisor ${size}   →   quotient ${count},  remainder ${left}`);
 
+  // first line: the answer to "Does it land exactly on 0?"
+  let answer;
+  if (left === 0) {
+    answer = `Yes: it lands exactly on 0. ${start} ÷ ${size} = ${count}, nothing left over.`;
+  } else if (count === 0) {
+    answer = `No: not even one jump of ${size} fits, so ${left} is left over.`;
+  } else {
+    answer = `No: it stops at ${left}, so ${left} is left over.`;
+    // (Dividing exactly would need numbers not met yet, such as fractions.
+    //  That is left for the teacher to say, not written on screen.)
+  }
+
   messageEl.classList.remove("warn");
   writeWithTerms(messageEl,
+    answer + "\n" +
     `Dividend is the start point (${start}). Divisor is the jump size (${size}).\n` +
     `Dividend = Divisor × Quotient + Remainder   →   ${start} = ${size} × ${count} + ${left}\n` +
     "The remainder is always smaller than the divisor: otherwise another jump would fit.");
@@ -1637,7 +1745,7 @@ const KEY_IDEAS = {
   add:      "Addition is repeated increment by 1.",
   take:     "Subtraction is repeated decrement by 1 (taking away 1, again and again).",
   count:    "Subtraction by counting up: the jumps from the smaller number to the bigger one add up to the difference.",
-  multiply: "Multiplication is repeated addition of equal jumps.",
+  multiply: "Multiplication is repeated addition of equal jumps, like skip counting.",
   divide:   "Division is repeated subtraction of the divisor from the dividend."
 };
 
@@ -1757,7 +1865,7 @@ onClick("pathUndoBtn",      tripUndo);
 onClick("makeJumpsBtn",  makeJumps);
 onClick("howManyBtn",    howManyJumps);
 onClick("clearMulBtn",   clearEqual);
-onClick("clearDivBtn",   clearEqual);
+onClick("clearDivBtn",   () => { previewDivide(); say(""); });
 
 // Pressing Enter in a set-up box does the same as that row's main button,
 // so the teacher can type 63 ⏎ and go, without reaching for the mouse.
@@ -1785,6 +1893,13 @@ function keepInStep(idA, idB) {
   b.addEventListener("input", () => { a.value = b.value; });
 }
 keepInStep("eqSizeInput", "divSizeInput");
+
+// re-write the phrases on every keystroke in any of the four boxes
+["eqCountInput", "eqSizeInput", "eqStartInput", "divSizeInput"].forEach(id =>
+  document.getElementById(id).addEventListener("input", updatePhrases));
+
+// in Divide, move the marker to the new start number as it is typed
+document.getElementById("eqStartInput").addEventListener("input", previewDivide);
 
 // After switching to a smaller number line, the boxes may hold numbers
 // that don't fit (say 298 on the 0–20 line). Put in a friendly example
@@ -1819,17 +1934,20 @@ const EXERCISES = {
   add:      { mode: "addsub", style: "plan",  rows: ["planSetupRow", "pathRows"] },
   take:     { mode: "addsub", style: "plan",  rows: ["planSetupRow", "pathRows"] },
   count:    { mode: "addsub", style: "count", rows: ["countSetupRow", "pathRows"] },
-  multiply: { mode: "equal",  style: null,    rows: ["multiplyRow"] },
-  divide:   { mode: "equal",  style: null,    rows: ["divideRow"] }
+  multiply: { mode: "equal",  style: null,    rows: ["multiplyRow", "multiplyPhraseRow"] },
+  divide:   { mode: "equal",  style: null,    rows: ["divideRow", "dividePhraseRow"] }
 };
 // every control row, so we can hide the ones an exercise doesn't use
-const ALL_ROWS = ["planSetupRow", "countSetupRow", "pathRows", "multiplyRow", "divideRow"];
+const ALL_ROWS = ["planSetupRow", "countSetupRow", "pathRows",
+                  "multiplyRow", "multiplyPhraseRow", "divideRow", "dividePhraseRow"];
 
 // Switch to one exercise and start it afresh
 function showExercise(name) {
   const ex = EXERCISES[name];
   state.exercise = name;
   state.mode = ex.mode;
+  // lets the styles give Divide's longer message more room
+  document.body.classList.toggle("ex-divide", name === "divide");
   if (ex.style) state.style = ex.style;
 
   // light up the chosen button in the sidebar, dim the others.
@@ -1859,10 +1977,12 @@ function showExercise(name) {
     refreshPathButtons();
   } else {
     clearEqual();
+    if (name === "divide") previewDivide();     // marker at the dividend, 0 as the target
     showKeyIdea(name === "multiply" ? "multiply" : "divide");
+    updatePhrases();
     say(name === "multiply"
-      ? "Choose the jump size and how many jumps, then press Make the jumps."
-      : "Choose where to start and the jump size, then press How many jumps back to 0?");
+      ? "Type how many jumps × the size of each jump, then press Make the jumps."
+      : "Type where to start ÷ the jump size, then press Jump back towards 0.");
   }
 }
 

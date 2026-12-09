@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  stretch.html  —  BBL Math Explorer Club
+  Operations module: multiplication as STRETCHING (and division as shrinking)
+  =====================================================================
+
+  WHAT THIS TOOL SHOWS
+  --------------------
+  3 × 4 can be read as "a length of 4, stretched to 3 times as long".
+
+  • Two number lines with the SAME scale (the same ruler).
+      Top line   : the numbers 0 to 12 (the band in teal).
+      Bottom line: the same numbers after the stretch (the band in orange).
+  • Lines fan out from 0, joining each number to where it lands:
+      × 3 :  1 → 3,  2 → 6,  4 → 12,  12 → 36.
+    The WHOLE line stretches. Only 0 stays where it is.
+  • The slider sets the factor (whole numbers). Moving it animates the stretch.
+      × 1 : every fan line goes straight down: nothing moves.
+      × 0 : everything collapses onto 0.
+  • "Shrink ÷" mode squashes instead: 36 → 12, 12 → 4, 3 → 1 for ÷ 3.
+    (Its top band is longer, 0 to 36, so the shrunk band is still easy to see.)
+    Only the numbers that shrink to a whole number are labelled. The others
+    still shrink, but are drawn as grey marks that land BETWEEN whole numbers.
+    They are left alone for now: later, "where did 1 go?" opens up thirds
+    (shrinking by 3 is the same as stretching by ⅓).
+  • "Stretch again" puts a second stretch on top: × 2, then × 3, is × 6.
+    "Squash back" undoes the last stretch: × 3, then ÷ 3, is back to the start.
+  • "Pick a number" highlights one number's journey, e.g. 4 → 12.
+
+  FILES
+  -----
+  Everything is inside this one file, so it can be shared on its own.
+  The "SHARED BBL STYLE" block in the <head> is identical in every BBL
+  Math tool; the "Styles used ONLY by this tool" block is just for this one.
+
+  HOW THE CODE IS ORGANISED (search for these headings)
+    1. SETTINGS
+    2. STATE
+    3. DRAWING THE TWO LINES
+    4. CHANGING THE FACTOR (with animation)
+    5. WIRING
+  =====================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- makes the page fit phone and tablet screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multiplying as Stretching</title>
+
+  <!-- =================================================================
+       SHARED BBL STYLE  (start)
+       This block is the same in every BBL Math tool. It is kept inside
+       each file so a tool can be shared as ONE file for feedback.
+       If you change it here, copy the same change into the other tools.
+       Later, this whole block can be moved out into a separate
+       bbl-math.css file and replaced by one line:
+           <link rel="stylesheet" href="bbl-math.css">
+       ================================================================= -->
+  <style>
+/* =====================================================================
+   SHARED LOOK for all BBL Math Explorer tools
+   =====================================================================
+
+   HOW THIS BLOCK IS USED
+   ----------------------
+   Every tool (number-line-jumps.html, exchange-add.html, ...) carries an
+   identical copy of this block. Change a colour or a text size here, then
+   copy the same change into the other tools so they all keep matching.
+
+   THE ONE SAFETY RULE
+   -------------------
+   Adding a new style here is always safe.
+   Renaming or deleting an existing style can break an older tool that
+   still uses the old name. After any rename/delete, open every tool once
+   and check it still looks right.
+
+   The file is in sections:
+     1. Colours and sizes (the "design tokens")
+     2. The page
+     3. Header
+     4. Panels and rows of controls
+     5. Buttons
+     6. Inputs and dropdowns
+     7. Tabs (switching between modes)
+     8. Readout (the big expression) and messages
+     9. Number line drawings (SVG) — shared by every number-line tool
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. COLOURS AND SIZES
+   ---------------------------------------------------------------------
+   ":root" means "the whole page". Anything written as --name: value;
+   is a VARIABLE. Elsewhere we use it as var(--name).
+   Keeping all colours here means we choose them once and reuse them.
+   The meaning of each colour stays the same across all tools, so kids
+   learn it: green always means "forward / adding", red "back / taking".
+   --------------------------------------------------------------------- */
+:root {
+  /* backgrounds */
+  --bg:        #fbf8f2;   /* warm off-white page: easier on a projector than pure white */
+  --panel:     #ffffff;   /* white cards that hold the controls */
+  --border:    #e4ddcf;   /* soft border around cards */
+
+  /* text */
+  --ink:       #1f2933;   /* main text: near-black */
+  --ink-soft:  #5b6670;   /* quieter text: hints, tick numbers */
+
+  /* meaning colours */
+  --accent:    #1f7a8c;   /* teal: main buttons, "you are here" marker */
+  --forward:   #2a9d4b;   /* green: moving forward, adding */
+  --back:      #d1495b;   /* red: moving back, taking away */
+  --highlight: #e07a1f;   /* orange: "notice this" — targets, leftovers */
+  --ghost:     #9aa5b1;   /* grey: "what would happen if..." */
+
+  /* drawing */
+  --line:      #2f3a45;   /* the number line and its ticks */
+
+  /* shape and type */
+  --radius:    12px;      /* how rounded the corners are */
+  --font: system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+          /* system fonts only: the tools keep working with no internet */
+
+  /* BIG text sizes, because these tools are shown on a projector */
+  --fs-base:   20px;      /* ordinary text and buttons */
+  --fs-big:    30px;      /* the main readout (e.g. 38 + 25 = 63) */
+  --fs-title:  32px;      /* page title */
+}
+
+
+/* ---------------------------------------------------------------------
+   2. THE PAGE
+   --------------------------------------------------------------------- */
+
+/* "box-sizing: border-box" makes width/height include padding and
+   border. It makes layouts far less surprising, so we set it everywhere. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+/* .bbl-page centres the tool and stops it getting too wide on a big screen */
+.bbl-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+
+/* ---------------------------------------------------------------------
+   3. HEADER: tool title and a one-line subtitle
+   --------------------------------------------------------------------- */
+.bbl-header h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.bbl-header p {
+  margin: 4px 0 16px;
+  color: var(--ink-soft);
+}
+
+
+/* ---------------------------------------------------------------------
+   4. PANELS AND ROWS
+   --------------------------------------------------------------------- */
+
+/* A white card that groups related controls */
+.bbl-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+/* A row of controls that wraps onto the next line on small screens.
+   "display: flex" lines children up side by side;
+   "flex-wrap: wrap" lets them wrap; "gap" puts space between them. */
+.bbl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.bbl-row + .bbl-row { margin-top: 12px; }   /* space between stacked rows */
+
+/* Small grey label in front of an input, e.g. "Jump size" */
+.bbl-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* A thin vertical divider between groups inside a row */
+.bbl-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+
+/* ---------------------------------------------------------------------
+   5. BUTTONS
+   ---------------------------------------------------------------------
+   Use class="bbl-btn" for every button, then add ONE colour class:
+     bbl-btn primary   teal   (the main action)
+     bbl-btn forward   green  (add / move forward)
+     bbl-btn back      red    (take away / move back)
+     bbl-btn quiet     white  (undo, clear, less important)
+   --------------------------------------------------------------------- */
+.bbl-btn {
+  font: inherit;               /* use the page font, not the browser's */
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.05s, filter 0.15s;
+}
+.bbl-btn:hover   { filter: brightness(1.08); }
+.bbl-btn:active  { transform: translateY(1px); }   /* tiny "press" feel */
+
+.bbl-btn.primary { background: var(--accent); }
+.bbl-btn.forward { background: var(--forward); }
+.bbl-btn.back    { background: var(--back); }
+.bbl-btn.quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+/* While an animation runs, the tool disables its buttons */
+.bbl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   6. INPUTS AND DROPDOWNS
+   --------------------------------------------------------------------- */
+.bbl-input,
+.bbl-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+.bbl-input { width: 6.5em; text-align: center; font-weight: 700; }
+.bbl-input:focus,
+.bbl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.bbl-input:disabled,
+.bbl-select:disabled { opacity: 0.5; }
+
+
+/* ---------------------------------------------------------------------
+   7. TABS: switching between modes of one tool
+   ---------------------------------------------------------------------
+   <div class="bbl-tabs">
+     <button class="bbl-tab active">Mode A</button>
+     <button class="bbl-tab">Mode B</button>
+   </div>
+   The tool's script moves the "active" class when a tab is clicked.
+   --------------------------------------------------------------------- */
+.bbl-tabs {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;              /* keeps the inner corners rounded */
+}
+.bbl-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.bbl-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bbl-tab:disabled { cursor: not-allowed; opacity: 0.6; }
+
+
+/* ---------------------------------------------------------------------
+   8. READOUT AND MESSAGES
+   ---------------------------------------------------------------------
+   .bbl-readout  the big line kids read, e.g. "38 + 2 + 23 = 63"
+   .bbl-readout-sub   a smaller second line, e.g. "Same as 38 + 25"
+   .bbl-message  a hint or warning under the drawing
+   --------------------------------------------------------------------- */
+.bbl-readout {
+  font-size: var(--fs-big);
+  font-weight: 700;
+  min-height: 1.4em;             /* keeps the layout still when it is empty */
+  text-align: center;
+}
+.bbl-readout-sub {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  min-height: 1.4em;
+  text-align: center;
+}
+.bbl-message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.bbl-message.warn { color: var(--back); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   9. NUMBER LINE DRAWINGS (SVG)
+   ---------------------------------------------------------------------
+   SVG is the drawing language the tools use for the number line.
+   SVG shapes are styled with "stroke" (the outline colour), "fill"
+   (the inside colour) and "stroke-width" (outline thickness), instead
+   of the "color"/"background" used for ordinary page elements.
+   These classes are shared so every number-line tool looks the same.
+   --------------------------------------------------------------------- */
+
+/* The box the drawing sits in. The SVG stretches to the full width. */
+.bbl-stage {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+.bbl-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* the line itself and its ticks */
+.nl-line        { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.nl-tick        { stroke: var(--line); stroke-width: 1.5; }
+.nl-tick-round  { stroke-width: 3; }          /* round numbers: thicker tick */
+.nl-tick-label  { font-size: 20px; fill: var(--ink-soft); text-anchor: middle; }
+
+/* "you are here" and "you started here" */
+.nl-marker      { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.nl-start       { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.nl-landing     { font-size: 20px; font-weight: 700; fill: var(--accent); text-anchor: middle; }
+
+/* jump arcs. "fill: none" because an arc is just an outline. */
+.nl-jump         { fill: none; stroke-width: 4; stroke-linecap: round; }
+.nl-jump.forward { stroke: var(--forward); }
+.nl-jump.back    { stroke: var(--back); }
+.nl-jump.ghost   { stroke: var(--ghost); stroke-dasharray: 8 8; }  /* dashed */
+
+/* the "+5" / "−17" written on top of each arc */
+.nl-jump-label         { font-size: 24px; font-weight: 700; text-anchor: middle; }
+.nl-jump-label.forward { fill: var(--forward); }
+.nl-jump-label.back    { fill: var(--back); }
+.nl-jump-label.ghost   { fill: var(--ghost); }
+
+/* arrowheads at the end of arcs (they sit inside <marker> elements) */
+.nl-arrow.forward { fill: var(--forward); }
+.nl-arrow.back    { fill: var(--back); }
+.nl-arrow.ghost   { fill: var(--ghost); }
+
+/* things to notice: a target and the leftover gap */
+.nl-target   { stroke: var(--highlight); stroke-width: 5; stroke-linecap: round; }
+.nl-leftover { fill: var(--highlight); opacity: 0.85; }
+.nl-note     { font-size: 20px; font-weight: 700; fill: var(--highlight); text-anchor: middle; }
+  </style>
+  <!-- ======================= SHARED BBL STYLE  (end) ================= -->
+
+  <!-- Styles used ONLY by this tool. Everything general is in the SHARED BBL STYLE block above -->
+  <style>
+    :root {
+      --top:  #1f7a8c;   /* the band before: teal */
+      --img:  #e07a1f;   /* the band after: orange */
+      --pick: #d1495b;   /* the picked number: red */
+    }
+    #kSlider { width: 14em; accent-color: var(--accent); }
+    .k-show { font-size: 30px; font-weight: 800; min-width: 3.2em; text-align: center; }
+    #pickInput { width: 4em; }
+    .stage svg { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+
+<body>
+<div class="bbl-page">
+
+  <!-- ========================= HEADER ========================= -->
+  <header class="bbl-header">
+    <h1>Multiplying as Stretching</h1>
+    <p>× 3 stretches the whole number line to 3 times as long. Only 0 stays put.</p>
+  </header>
+
+  <!-- ============== CONTROLS ============== -->
+  <div class="bbl-panel">
+    <div class="bbl-row">
+      <div class="bbl-tabs">
+        <button class="bbl-tab active" data-mode="stretch">Stretch ×</button>
+        <button class="bbl-tab" data-mode="shrink">Shrink ÷</button>
+      </div>
+      <div class="bbl-divider"></div>
+      <!-- the factor: whole numbers only. min is 0 for stretch, 1 for shrink -->
+      <input id="kSlider" type="range" min="0" max="6" step="1" value="1">   <!-- up to × 6: 12 × 6 = 72, the end of the ruler -->
+      <span id="kShow" class="k-show">× 1</span>
+      <div class="bbl-divider"></div>
+      <button id="againBtn" class="bbl-btn quiet">Stretch again</button>
+      <button id="backBtn"  class="bbl-btn quiet">Squash back</button>
+      <button id="resetBtn" class="bbl-btn quiet">Start again</button>
+    </div>
+    <div class="bbl-row">
+      <span class="bbl-label">Pick a number:</span>
+      <input id="pickInput" class="bbl-input" type="number" min="0" max="12" value="4">
+      <button id="pickBtn" class="bbl-btn primary">Show</button>
+      <button id="clearPickBtn" class="bbl-btn quiet">Clear</button>
+    </div>
+  </div>
+
+  <!-- ============== READOUT ============== -->
+  <div class="bbl-panel">
+    <div id="readout" class="bbl-readout"></div>
+    <div id="message" class="bbl-message"></div>
+  </div>
+
+  <!-- ============== THE TWO LINES ============== -->
+  <div class="bbl-panel stage">
+    <svg id="svg" viewBox="0 0 1100 430" aria-label="A number line and its stretched copy"></svg>
+  </div>
+</div>
+
+
+<script>
+// =====================================================================
+// Same pattern as the other tools:
+//     a click  ->  change the STATE  ->  draw()  ->  screen redrawn
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. SETTINGS
+// ---------------------------------------------------------------------
+const SETTINGS = {
+  bandStretch: 12,   // stretch: the top band is 0 to 12 (12 divides by 2, 3, 4 and 6)
+  bandShrink: 36,    // shrink: a longer band, 0 to 36, so what it shrinks to is still big enough to see
+  rulerMax: 72,      // both lines show 0 to 72, so 12 × 6 still fits
+  maxFactor: 6,      // "stretch again" can go up to × 6 in all
+  animTime: 700,     // ms for a stretch or squash to happen
+};
+const G = { W: 1100, m: 50, yTop: 120, yBot: 330 };   // drawing sizes (in the SVG's own units)
+const u = (G.W - 2 * G.m) / SETTINGS.rulerMax;          // pixels per 1 unit, the SAME on both lines
+const xOf = v => G.m + v * u;
+const band = () => S.mode === 'stretch' ? SETTINGS.bandStretch : SETTINGS.bandShrink;
+
+
+// ---------------------------------------------------------------------
+// 2. STATE
+// ---------------------------------------------------------------------
+const S = {
+  mode: 'stretch',   // 'stretch' or 'shrink'
+  factors: [1],      // stretch mode: the stretches in a row, e.g. [2, 3] means × 2 then × 3
+  k: 1,              // shrink mode: shrink by k
+  shown: 1,          // the factor drawn right now (moves smoothly during an animation)
+  pick: null,        // the picked number, or null
+  busy: false,
+};
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// the total factor: stretch = the product of the stretches; shrink ÷ k = × 1/k
+function target() {
+  return S.mode === 'stretch' ? S.factors.reduce((a, b) => a * b, 1) : 1 / S.k;
+}
+
+
+// ---------------------------------------------------------------------
+// 3. DRAWING THE TWO LINES
+// F = the factor to draw (can be in between during an animation)
+// ---------------------------------------------------------------------
+function draw(F = S.shown) {
+  const svg = $('svg');
+  const B = band();
+  let h = '';
+
+  // which top numbers are "whole after the move"? stretch: all; shrink ÷ k: the multiples of k
+  const whole = v => S.mode === 'stretch' || v % S.k === 0;
+
+  // --- the two rulers ---
+  [G.yTop, G.yBot].forEach(y => {
+    h += `<line x1="${G.m}" y1="${y}" x2="${xOf(SETTINGS.rulerMax)}" y2="${y}" stroke="var(--line)" stroke-width="2"/>`;
+    for (let v = 0; v <= SETTINGS.rulerMax; v++) {
+      const big = v % 6 === 0;
+      h += `<line x1="${xOf(v)}" y1="${y - (big ? 8 : 4)}" x2="${xOf(v)}" y2="${y + (big ? 8 : 4)}" stroke="var(--line)" stroke-width="${big ? 2 : 1}"/>`;
+    }
+    // the ruler's end number
+    h += `<text x="${xOf(SETTINGS.rulerMax)}" y="${y + 30}" text-anchor="middle" font-size="16" fill="var(--ink-soft)">${SETTINGS.rulerMax}</text>`;
+  });
+  h += `<text x="${G.m}" y="${G.yTop - 70}" font-size="20" font-weight="700" fill="var(--ink)">Before</text>`;
+  h += `<text x="${G.m}" y="${G.yBot + 80}" font-size="20" font-weight="700" fill="var(--ink)">After</text>`;
+
+  // --- the bands: 0 to 12 on top, and where it ends up below ---
+  h += `<line x1="${xOf(0)}" y1="${G.yTop}" x2="${xOf(B)}" y2="${G.yTop}" stroke="var(--top)" stroke-width="8" stroke-linecap="round"/>`;
+  h += `<line x1="${xOf(0)}" y1="${G.yBot}" x2="${xOf(B * F)}" y2="${G.yBot}" stroke="var(--img)" stroke-width="8" stroke-linecap="round"/>`;
+
+  // --- the fan: a line from each top number to where it lands ---
+  for (let v = 0; v <= B; v++) {
+    const w = whole(v);
+    const isPick = S.pick === v;
+    const colour = isPick ? 'var(--pick)' : (w ? 'var(--ink-soft)' : 'var(--ghost)');
+    h += `<line x1="${xOf(v)}" y1="${G.yTop + 6}" x2="${xOf(v * F)}" y2="${G.yBot - 6}" stroke="${colour}"
+            stroke-width="${isPick ? 4 : (w ? 1.6 : 1.2)}" ${w ? '' : 'stroke-dasharray="4 4"'} opacity="${w || isPick ? 1 : 0.7}"/>`;
+    // the dots: top in teal, bottom in orange (grey if it lands between whole numbers)
+    h += `<circle cx="${xOf(v)}" cy="${G.yTop}" r="${isPick ? 7 : 4.5}" fill="${isPick ? 'var(--pick)' : 'var(--top)'}"/>`;
+    h += `<circle cx="${xOf(v * F)}" cy="${G.yBot}" r="${isPick ? 7 : 4.5}" fill="${isPick ? 'var(--pick)' : (w ? 'var(--img)' : 'var(--ghost)')}"/>`;
+  }
+
+  // --- labels: every top number that has room; below, only whole landing spots ---
+  const topStep = S.mode === 'shrink' ? 6 : (u >= 22 ? 1 : 2);   // fewer labels when the ticks are close
+  for (let v = 0; v <= B; v += topStep)
+    h += `<text x="${xOf(v)}" y="${G.yTop - 16}" text-anchor="middle" font-size="17" font-weight="700" fill="var(--top)">${v}</text>`;
+
+  // the landing spots worth labelling, spaced out so they don't overlap
+  const landing = [];
+  for (let v = 0; v <= B; v++) if (whole(v)) landing.push(v);
+  let lastX = -1e9;
+  landing.forEach(v => {
+    const x = xOf(v * F);
+    if (x - lastX < 26 && v !== S.pick) return;        // too close to the last label: skip it
+    lastX = x;
+    h += `<text x="${x}" y="${G.yBot + 30}" text-anchor="middle" font-size="17" font-weight="700" fill="var(--img)">${fmt(v * F)}</text>`;
+  });
+
+  // the picked number: its own labels, in red
+  if (S.pick !== null) {
+    h += `<text x="${xOf(S.pick)}" y="${G.yTop - 40}" text-anchor="middle" font-size="22" font-weight="800" fill="var(--pick)">${S.pick}</text>`;
+    if (whole(S.pick)) h += `<text x="${xOf(S.pick * F)}" y="${G.yBot + 56}" text-anchor="middle" font-size="22" font-weight="800" fill="var(--pick)">${fmt(S.pick * F)}</text>`;
+  }
+  svg.innerHTML = h;
+}
+
+// numbers in the middle of an animation are rounded for the label
+const fmt = x => Math.round(x * 10) / 10;
+
+// the big line at the top, and the message under it
+function drawReadout() {
+  const F = target();
+  let main, msg = '';
+  if (S.mode === 'stretch') {
+    const chain = S.factors.map(k => `× ${k}`).join(', then ');
+    main = S.factors.length > 1 ? `${chain} = × ${F}` : `Stretch × ${F}`;
+    if (F === 1) msg = '× 1: every line goes straight down. Nothing moves.';
+    else if (F === 0) msg = '× 0: everything lands on 0.';
+    else msg = `Every number becomes ${F} times as big: 1 → ${F}, 2 → ${2 * F}, 4 → ${4 * F}. Only 0 stays put.`;
+    if (S.pick !== null) {
+      const steps = [S.pick];
+      S.factors.forEach(k => steps.push(steps[steps.length - 1] * k));
+      main += `:  ${steps.join(' → ')}`;
+      // our convention: 6 × 4 = 6 times a group of 4, so "4 stretched 6 times" is written 6 × 4
+      if (S.factors.length > 1) msg = `${F} × ${S.pick} = ${S.pick * F}. Stretching twice is one bigger stretch.`;
+    }
+  } else {
+    const k = S.k;
+    main = `Shrink ÷ ${k}`;
+    msg = k === 1 ? '÷ 1: nothing moves.'
+      : `Every number becomes ${k === 2 ? 'half' : `a ${['', '', '', 'third', 'quarter', 'fifth', 'sixth'][k]}`} as big: ${3 * k} → 3, ${k} → 1. The grey marks land between whole numbers.`;
+    if (S.pick !== null) main += `:  ${S.pick} → ${S.pick / k}`;
+  }
+  $('readout').textContent = main;
+  $('message').textContent = msg;
+  $('message').classList.remove('warn');
+
+  // controls
+  const last = S.mode === 'stretch' ? S.factors[S.factors.length - 1] : S.k;
+  $('kShow').textContent = `${S.mode === 'stretch' ? '×' : '÷'} ${last}`;
+  $('kSlider').min = S.mode === 'stretch' ? 0 : 1;
+  $('kSlider').value = last;
+  $('againBtn').disabled = S.busy || S.mode !== 'stretch' || target() < 2;
+  $('backBtn').disabled  = S.busy || S.mode !== 'stretch' || target() === 1;
+  document.querySelectorAll('button, input').forEach(el => { if (el.id !== 'againBtn' && el.id !== 'backBtn') el.disabled = S.busy; });
+}
+function warn(t) { $('message').textContent = t; $('message').classList.add('warn'); }
+
+
+// ---------------------------------------------------------------------
+// 4. CHANGING THE FACTOR (with animation)
+// The drawn factor moves smoothly from where it is to the new target.
+// ---------------------------------------------------------------------
+async function animateTo() {
+  const from = S.shown, to = target();
+  S.busy = true; drawReadout();
+  if (!reduceMotion && from !== to) {
+    const t0 = performance.now();
+    await new Promise(done => {
+      function frame(now) {
+        const t = Math.min(1, (now - t0) / SETTINGS.animTime);
+        const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;   // ease in and out
+        draw(from + (to - from) * e);
+        if (t < 1) requestAnimationFrame(frame); else done();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  S.shown = to;
+  S.busy = false;
+  draw(); drawReadout();
+}
+
+// the slider sets the LAST stretch (or the shrink)
+function onSlider() {
+  const k = Number($('kSlider').value);
+  if (S.mode === 'stretch') {
+    const others = S.factors.slice(0, -1).reduce((a, b) => a * b, 1);
+    if (others * k > SETTINGS.maxFactor) { warn(`That would be × ${others * k}: too long for the ruler (up to × ${SETTINGS.maxFactor}).`); $('kSlider').value = S.factors[S.factors.length - 1]; return; }
+    S.factors[S.factors.length - 1] = k;
+  } else {
+    S.k = k;
+    // a picked number that no longer shrinks to a whole number is cleared
+    if (S.pick !== null && S.pick % k !== 0) S.pick = null;
+  }
+  animateTo();
+}
+
+
+// ---------------------------------------------------------------------
+// 5. WIRING
+// ---------------------------------------------------------------------
+document.querySelectorAll('[data-mode]').forEach(tab => {
+  tab.onclick = () => {
+    if (S.busy) return;
+    S.mode = tab.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(t => t.classList.toggle('active', t === tab));
+    S.factors = [1]; S.k = 1; S.pick = null;
+    $('againBtn').style.display = $('backBtn').style.display = S.mode === 'stretch' ? '' : 'none';
+    $('pickInput').value = S.mode === 'stretch' ? 4 : 12;
+    $('pickInput').max = band();
+    animateTo();
+  };
+});
+$('kSlider').addEventListener('input', onSlider);
+
+// "Stretch again": a new stretch on top of what is there (starts at × 2)
+$('againBtn').onclick = () => {
+  const now = target();
+  if (now * 2 > SETTINGS.maxFactor) return warn(`Another stretch would go past × ${SETTINGS.maxFactor}: too long for the ruler.`);
+  S.factors.push(2);
+  animateTo();
+};
+// "Squash back": undo the last stretch (÷ the same number)
+$('backBtn').onclick = () => {
+  const k = S.factors.pop();
+  if (!S.factors.length) S.factors = [1];
+  animateTo().then(() => { if (k > 1) $('message').textContent = `÷ ${k} undoes × ${k}: everything goes back.`; });
+};
+$('resetBtn').onclick = () => { S.factors = [1]; S.k = 1; S.pick = null; animateTo(); };
+
+// pick a number: allowed only where the answer is a whole number
+$('pickBtn').onclick = () => {
+  const v = Math.floor(Number($('pickInput').value));
+  if (!(v >= 0 && v <= band())) return warn(`Pick a number from 0 to ${band()}.`);
+  if (S.mode === 'shrink' && v % S.k !== 0) return warn(`${v} ÷ ${S.k} is not a whole number. Pick a number from the ${S.k} times table.`);
+  S.pick = v; draw(); drawReadout();
+};
+$('clearPickBtn').onclick = () => { S.pick = null; draw(); drawReadout(); };
+$('pickInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pickBtn').click(); });
+
+// start: × 1, with 4 picked
+S.pick = 4;
+draw(); drawReadout();
+</script>
+</body>
+</html>

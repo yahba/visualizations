@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  column-multiply.html  —  BBL Math Explorer Club
+  Operations module: multiplying in columns, on the exchange machine
+  =====================================================================
+
+  THE IDEA BEHIND IT
+  ------------------
+  The column method is nothing new. It is three things kids already know,
+  one after the other:
+    1. SPLIT the number by places (the Split on the grid):
+           23 × 4 = (20 + 3) × 4 = 20 × 4 + 3 × 4
+    2. MULTIPLY each place on its own, keeping the unit:
+           3 ones × 4 = 12 ones,   2 tens × 4 = 8 tens
+    3. TIDY UP with the exchange machine: 12 ones = 1 ten and 2 ones,
+       so 8 tens and 12 ones = 9 tens and 2 ones = 92.
+  The written method does the tidying as it goes: that is the carry.
+
+  Tab "× one digit"   (e.g. 23 × 4)
+    Two ways to run it (the small switch under the tabs):
+    • "Multiply all, then tidy": every place is multiplied first, the mat
+      shows 8 tens and 12 ones (the 12 in red: not a digit), and only then
+      is it tidied up. This shows steps 1–3 clearly.
+    • "Tidy as you go": the written method. Multiply the ones, tidy, carry,
+      then multiply the tens and add the carry, and so on.
+
+  Tab "× two digits"   (e.g. 33 × 24)
+    33 × 24 = 33 × (20 + 4) = 33 × 4 + 33 × 20
+    • Row "× 4": 33 × 4 = 132, the one-digit method again.
+    • Row "× 2 tens": 33 × 20 is 33 × 2 TENS. Tens have no ones, so the
+      ones place of this row is always 0: the 0 is written FIRST (as in a
+      notebook). Then 33 × 2 is worked out as before, starting from the
+      tens place: 3 × 2 = 6 in the tens, 3 × 2 = 6 in the hundreds: 660.
+      This is WHY the second row of a long multiplication starts with a 0.
+      A note under the written sum says the same for the notebook.
+    • Then the two rows are added, as in column addition: 132 + 660 = 792.
+
+  A carried counter has a teal ring, and its digit appears small above
+  that column in the written sum.
+
+  FILES
+  -----
+  Everything is inside this one file, so it can be shared on its own.
+  The "SHARED BBL STYLE" block in the <head> is identical in every BBL
+  Math tool; the "Styles used ONLY by this tool" block is just for this one.
+
+  HOW THE CODE IS ORGANISED (search for these headings)
+    1. SETTINGS          speeds and limits
+    2. STATE             everything the tool remembers
+    3. SETTING UP        reading the numbers and planning the steps
+    4. DRAWING           the mat, the written sum and the readout
+    5. THE STEPS         what each "Next step" does (with animation)
+    6. WIRING            connecting buttons to functions, and start-up
+  =====================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- makes the page fit phone and tablet screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multiplying in Columns</title>
+
+  <!-- =================================================================
+       SHARED BBL STYLE  (start)
+       This block is the same in every BBL Math tool. It is kept inside
+       each file so a tool can be shared as ONE file for feedback.
+       If you change it here, copy the same change into the other tools.
+       Later, this whole block can be moved out into a separate
+       bbl-math.css file and replaced by one line:
+           <link rel="stylesheet" href="bbl-math.css">
+       ================================================================= -->
+  <style>
+/* =====================================================================
+   SHARED LOOK for all BBL Math Explorer tools
+   =====================================================================
+
+   HOW THIS BLOCK IS USED
+   ----------------------
+   Every tool (number-line-jumps.html, exchange-add.html, ...) carries an
+   identical copy of this block. Change a colour or a text size here, then
+   copy the same change into the other tools so they all keep matching.
+
+   THE ONE SAFETY RULE
+   -------------------
+   Adding a new style here is always safe.
+   Renaming or deleting an existing style can break an older tool that
+   still uses the old name. After any rename/delete, open every tool once
+   and check it still looks right.
+
+   The file is in sections:
+     1. Colours and sizes (the "design tokens")
+     2. The page
+     3. Header
+     4. Panels and rows of controls
+     5. Buttons
+     6. Inputs and dropdowns
+     7. Tabs (switching between modes)
+     8. Readout (the big expression) and messages
+     9. Number line drawings (SVG) — shared by every number-line tool
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. COLOURS AND SIZES
+   ---------------------------------------------------------------------
+   ":root" means "the whole page". Anything written as --name: value;
+   is a VARIABLE. Elsewhere we use it as var(--name).
+   Keeping all colours here means we choose them once and reuse them.
+   The meaning of each colour stays the same across all tools, so kids
+   learn it: green always means "forward / adding", red "back / taking".
+   --------------------------------------------------------------------- */
+:root {
+  /* backgrounds */
+  --bg:        #fbf8f2;   /* warm off-white page: easier on a projector than pure white */
+  --panel:     #ffffff;   /* white cards that hold the controls */
+  --border:    #e4ddcf;   /* soft border around cards */
+
+  /* text */
+  --ink:       #1f2933;   /* main text: near-black */
+  --ink-soft:  #5b6670;   /* quieter text: hints, tick numbers */
+
+  /* meaning colours */
+  --accent:    #1f7a8c;   /* teal: main buttons, "you are here" marker */
+  --forward:   #2a9d4b;   /* green: moving forward, adding */
+  --back:      #d1495b;   /* red: moving back, taking away */
+  --highlight: #e07a1f;   /* orange: "notice this" — targets, leftovers */
+  --ghost:     #9aa5b1;   /* grey: "what would happen if..." */
+
+  /* drawing */
+  --line:      #2f3a45;   /* the number line and its ticks */
+
+  /* shape and type */
+  --radius:    12px;      /* how rounded the corners are */
+  --font: system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+          /* system fonts only: the tools keep working with no internet */
+
+  /* BIG text sizes, because these tools are shown on a projector */
+  --fs-base:   20px;      /* ordinary text and buttons */
+  --fs-big:    30px;      /* the main readout (e.g. 38 + 25 = 63) */
+  --fs-title:  32px;      /* page title */
+}
+
+
+/* ---------------------------------------------------------------------
+   2. THE PAGE
+   --------------------------------------------------------------------- */
+
+/* "box-sizing: border-box" makes width/height include padding and
+   border. It makes layouts far less surprising, so we set it everywhere. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+/* .bbl-page centres the tool and stops it getting too wide on a big screen */
+.bbl-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+
+/* ---------------------------------------------------------------------
+   3. HEADER: tool title and a one-line subtitle
+   --------------------------------------------------------------------- */
+.bbl-header h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.bbl-header p {
+  margin: 4px 0 16px;
+  color: var(--ink-soft);
+}
+
+
+/* ---------------------------------------------------------------------
+   4. PANELS AND ROWS
+   --------------------------------------------------------------------- */
+
+/* A white card that groups related controls */
+.bbl-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+/* A row of controls that wraps onto the next line on small screens.
+   "display: flex" lines children up side by side;
+   "flex-wrap: wrap" lets them wrap; "gap" puts space between them. */
+.bbl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.bbl-row + .bbl-row { margin-top: 12px; }   /* space between stacked rows */
+
+/* Small grey label in front of an input, e.g. "Jump size" */
+.bbl-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* A thin vertical divider between groups inside a row */
+.bbl-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+
+/* ---------------------------------------------------------------------
+   5. BUTTONS
+   ---------------------------------------------------------------------
+   Use class="bbl-btn" for every button, then add ONE colour class:
+     bbl-btn primary   teal   (the main action)
+     bbl-btn forward   green  (add / move forward)
+     bbl-btn back      red    (take away / move back)
+     bbl-btn quiet     white  (undo, clear, less important)
+   --------------------------------------------------------------------- */
+.bbl-btn {
+  font: inherit;               /* use the page font, not the browser's */
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.05s, filter 0.15s;
+}
+.bbl-btn:hover   { filter: brightness(1.08); }
+.bbl-btn:active  { transform: translateY(1px); }   /* tiny "press" feel */
+
+.bbl-btn.primary { background: var(--accent); }
+.bbl-btn.forward { background: var(--forward); }
+.bbl-btn.back    { background: var(--back); }
+.bbl-btn.quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+/* While an animation runs, the tool disables its buttons */
+.bbl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   6. INPUTS AND DROPDOWNS
+   --------------------------------------------------------------------- */
+.bbl-input,
+.bbl-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+.bbl-input { width: 6.5em; text-align: center; font-weight: 700; }
+.bbl-input:focus,
+.bbl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.bbl-input:disabled,
+.bbl-select:disabled { opacity: 0.5; }
+
+
+/* ---------------------------------------------------------------------
+   7. TABS: switching between modes of one tool
+   ---------------------------------------------------------------------
+   <div class="bbl-tabs">
+     <button class="bbl-tab active">Mode A</button>
+     <button class="bbl-tab">Mode B</button>
+   </div>
+   The tool's script moves the "active" class when a tab is clicked.
+   --------------------------------------------------------------------- */
+.bbl-tabs {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;              /* keeps the inner corners rounded */
+}
+.bbl-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.bbl-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bbl-tab:disabled { cursor: not-allowed; opacity: 0.6; }
+
+
+/* ---------------------------------------------------------------------
+   8. READOUT AND MESSAGES
+   ---------------------------------------------------------------------
+   .bbl-readout  the big line kids read, e.g. "38 + 2 + 23 = 63"
+   .bbl-readout-sub   a smaller second line, e.g. "Same as 38 + 25"
+   .bbl-message  a hint or warning under the drawing
+   --------------------------------------------------------------------- */
+.bbl-readout {
+  font-size: var(--fs-big);
+  font-weight: 700;
+  min-height: 1.4em;             /* keeps the layout still when it is empty */
+  text-align: center;
+}
+.bbl-readout-sub {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  min-height: 1.4em;
+  text-align: center;
+}
+.bbl-message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.bbl-message.warn { color: var(--back); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   9. NUMBER LINE DRAWINGS (SVG)
+   ---------------------------------------------------------------------
+   SVG is the drawing language the tools use for the number line.
+   SVG shapes are styled with "stroke" (the outline colour), "fill"
+   (the inside colour) and "stroke-width" (outline thickness), instead
+   of the "color"/"background" used for ordinary page elements.
+   These classes are shared so every number-line tool looks the same.
+   --------------------------------------------------------------------- */
+
+/* The box the drawing sits in. The SVG stretches to the full width. */
+.bbl-stage {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+.bbl-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* the line itself and its ticks */
+.nl-line        { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.nl-tick        { stroke: var(--line); stroke-width: 1.5; }
+.nl-tick-round  { stroke-width: 3; }          /* round numbers: thicker tick */
+.nl-tick-label  { font-size: 20px; fill: var(--ink-soft); text-anchor: middle; }
+
+/* "you are here" and "you started here" */
+.nl-marker      { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.nl-start       { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.nl-landing     { font-size: 20px; font-weight: 700; fill: var(--accent); text-anchor: middle; }
+
+/* jump arcs. "fill: none" because an arc is just an outline. */
+.nl-jump         { fill: none; stroke-width: 4; stroke-linecap: round; }
+.nl-jump.forward { stroke: var(--forward); }
+.nl-jump.back    { stroke: var(--back); }
+.nl-jump.ghost   { stroke: var(--ghost); stroke-dasharray: 8 8; }  /* dashed */
+
+/* the "+5" / "−17" written on top of each arc */
+.nl-jump-label         { font-size: 24px; font-weight: 700; text-anchor: middle; }
+.nl-jump-label.forward { fill: var(--forward); }
+.nl-jump-label.back    { fill: var(--back); }
+.nl-jump-label.ghost   { fill: var(--ghost); }
+
+/* arrowheads at the end of arcs (they sit inside <marker> elements) */
+.nl-arrow.forward { fill: var(--forward); }
+.nl-arrow.back    { fill: var(--back); }
+.nl-arrow.ghost   { fill: var(--ghost); }
+
+/* things to notice: a target and the leftover gap */
+.nl-target   { stroke: var(--highlight); stroke-width: 5; stroke-linecap: round; }
+.nl-leftover { fill: var(--highlight); opacity: 0.85; }
+.nl-note     { font-size: 20px; font-weight: 700; fill: var(--highlight); text-anchor: middle; }
+  </style>
+  <!-- ======================= SHARED BBL STYLE  (end) ================= -->
+
+  <!-- Styles used ONLY by this tool. Everything general is in the SHARED BBL STYLE block above -->
+  <style>
+    :root {
+      --chip:      #F2A41A;   /* counter colour (the same marigold as the exchange machine) */
+      --chip-ring: #B4700A;
+      --chip-hi:   #FFD47E;
+      --mat:       #eef1f5;   /* background of each place cell */
+      --cur:       #d8eef2;   /* light teal: the place being worked on */
+    }
+
+    .hidden { display: none !important; }
+    .op-sign { font-size: 30px; font-weight: 800; }
+    #aInput { width: 4.2em; }
+    #bInput { width: 3.4em; }   /* narrow boxes keep the whole control row on one line */
+    /* the small "how to run it" switch uses the shared tab look, a bit smaller */
+    .run-tabs .bbl-tab { font-size: 17px; }
+
+    /* ---------- stage: mat on the left, written sum on the right ---------- */
+    .stage { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+    .mat-panel     { flex: 1 1 560px; overflow-x: auto; }
+    .written-panel { flex: 0 0 auto; }
+
+    /* ---------- the mat: label column + one column per place ---------- */
+    .mat {
+      display: grid;
+      grid-template-columns: 7.5rem repeat(var(--n), minmax(6.2rem, 8rem));
+      gap: 8px;
+    }
+    .place-name { text-align: center; font-weight: 700; padding: 4px 0; }
+    .row-label  { font-weight: 700; color: var(--ink-soft); align-self: center; font-size: 18px; }
+    .row-label.active { color: var(--accent); font-size: 22px; }
+
+    .cell { background: var(--mat); border-radius: 10px; padding: 7px;
+            display: flex; flex-direction: column; gap: 5px; transition: background 0.2s; }
+    .cell.cur { background: var(--cur); }
+    /* a thick line above a row, like the line in a written sum */
+    .line-above { border-top: 4px solid var(--ink); border-radius: 0 0 10px 10px; }
+
+    /* trays of ten-frames (5 across, 2 rows each) */
+    .tray  { background: #fff; border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+    .frame { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+    .frame + .frame { border-top: 2px dashed var(--border); padding-top: 3px; }
+    .slot { aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed #c6d0de; display: grid; }
+    .slot.full { border-color: transparent; }
+
+    /* a counter. .carried = came in as a carry; .faded = already counted into the answer */
+    .chip { border-radius: 50%; width: 100%; height: 100%;
+            background: radial-gradient(circle at 35% 30%, var(--chip-hi), var(--chip) 58%);
+            box-shadow: inset 0 0 0 2px var(--chip-ring); }
+    .chip.carried { box-shadow: inset 0 0 0 4px var(--accent); }
+    .chip.faded { opacity: 0.28; }
+    .chip.pop { animation: pop 0.3s ease-out; }
+    @keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    .digit { text-align: center; font-size: 32px; font-weight: 800; line-height: 1;
+             font-variant-numeric: tabular-nums; min-height: 32px; }
+    .digit.over { color: var(--back); }   /* 10 or more: not a single digit yet */
+
+    /* ---------- the written sum ---------- */
+    .written-title { font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; }
+    .written {
+      display: grid;
+      grid-template-columns: 0.8em repeat(var(--n), 1.05em) auto;   /* last column: row labels */
+      font-size: 50px; font-weight: 800; line-height: 1.05;
+      font-variant-numeric: tabular-nums; text-align: center;
+    }
+    .w-cell { padding: 0 2px; border-radius: 6px; }
+    .w-cell.cur { background: var(--cur); }
+    /* the multiplier digit in use right now */
+    .w-cell.using { outline: 4px solid var(--accent); outline-offset: -4px; color: var(--accent); }
+    .w-cell.zero { color: var(--highlight); }    /* the 0 that holds the ones place empty */
+    .w-mark { font-size: 24px; min-height: 1.2em; display: flex; flex-direction: column; justify-content: flex-end; color: var(--accent); }
+    .w-line { grid-column: 1 / -1; border-top: 5px solid var(--ink); margin: 4px 0; }
+    /* labels to the right of each partial row: what that row MEANS */
+    .w-label { font-size: 22px; font-weight: 700; color: var(--accent); text-align: left;
+               padding-left: 14px; align-self: center; line-height: 1.3; white-space: nowrap; }
+    /* the small second line may wrap, so the written panel stays narrow enough to sit beside the mat */
+    .w-label small { display: block; font-size: 17px; color: var(--ink-soft); font-weight: 600;
+                     white-space: normal; max-width: 11em; }
+    /* the dotted box around the A × b1 digits of the second row (e.g. 86 in 860) */
+    .w-cell.box   { border-top: 3px dashed var(--ink-soft); border-bottom: 3px dashed var(--ink-soft); border-radius: 0; }
+    .w-cell.box-l { border-left: 3px dashed var(--ink-soft); }
+    .w-cell.box-r { border-right: 3px dashed var(--ink-soft); }
+    .dotted { border: 2px dashed var(--ink-soft); padding: 0 4px; border-radius: 4px; }
+
+    .hint { color: var(--ink-soft); font-size: 18px; margin: 10px 0 0; }
+    /* the "Why the 0?" note: an orange-edged box under the written sum */
+    .note { margin-top: 14px; font-size: 20px; line-height: 1.45;
+            display: flex; flex-direction: column; gap: 8px;
+            border-left: 5px solid var(--highlight); background: #fdf3e8; padding: 8px 12px; border-radius: 8px; }
+  </style>
+</head>
+
+<body>
+<div class="bbl-page">
+
+  <!-- ========================= HEADER ========================= -->
+  <header class="bbl-header">
+    <h1>Multiplying in Columns</h1>
+    <p>Split by places, multiply each place, then tidy up.</p>
+    <!-- Link to the grid tool, for revising the Split (breaking up a multiplication),
+         which is what the column method is built on. target="_blank" opens a NEW tab.
+         The path is relative to THIS file: "../" = go up one folder, then into
+         Operations-Basic. (It also works if this file is itself in Operations-Basic.) -->
+    <p><a href="../Operations-Basic/array-grid-mult-div.html" target="_blank">Revise first: splitting a multiplication (grid, × Split tab) ↗</a></p>
+  </header>
+
+  <!-- ============== TOP ROW: tabs, numbers, buttons ============== -->
+  <div class="bbl-panel">
+    <div class="bbl-row">
+      <div class="bbl-tabs">
+        <button class="bbl-tab active" data-tab="one">× one digit</button>
+        <button class="bbl-tab" data-tab="two">× two digits</button>
+      </div>
+
+      <div class="bbl-divider"></div>
+
+      <input id="aInput" class="bbl-input" type="number" min="0" max="9999" value="23">
+      <span class="op-sign">×</span>
+      <input id="bInput" class="bbl-input" type="number" min="0" max="9" value="4">
+      <button id="setUpBtn" class="bbl-btn primary">Set up</button>
+
+      <div class="bbl-divider"></div>
+
+      <button id="nextBtn"  class="bbl-btn forward">Next step</button>
+      <button id="allBtn"   class="bbl-btn quiet">Do all steps</button>
+      <button id="againBtn" class="bbl-btn quiet">Start again</button>
+    </div>
+
+    <!-- "× one digit" only: how to run it -->
+    <div id="runRow" class="bbl-row" style="margin-top:10px;">
+      <div class="bbl-tabs run-tabs">
+        <button class="bbl-tab active" data-run="all">Multiply all, then tidy</button>
+        <button class="bbl-tab" data-run="go">Tidy as you go</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============== READOUT ============== -->
+  <div class="bbl-panel">
+    <div id="readout" class="bbl-readout"></div>
+    <div id="readoutSub" class="bbl-readout-sub"></div>
+    <div id="message" class="bbl-message"></div>
+  </div>
+
+  <!-- ============== THE STAGE: mat + written sum ============== -->
+  <div class="stage">
+    <div class="bbl-panel mat-panel">
+      <div id="mat" class="mat"></div>   <!-- built by drawMat() -->
+    </div>
+    <div class="bbl-panel written-panel">
+      <div class="written-title">Written</div>
+      <div id="written" class="written"></div>   <!-- built by drawWritten() -->
+    </div>
+  </div>
+
+  <!-- × two digits only: shown when the sum is done. The first question is answered;
+       the second is left for the class to think about. -->
+  <div id="whyNote" class="note hidden"></div>
+
+  <p class="hint">Teal ring: a counter that was carried. Orange 0: the ones place, held empty.</p>
+</div>
+
+
+<script>
+// =====================================================================
+// Same pattern as the other tools:
+//     a click  ->  change the STATE  ->  draw()  ->  screen redrawn
+// The steps are planned at set-up; "Next step" runs the next one.
+//
+// The mat is a list of ROWS. Each row has, for every place, a list of
+// counters (what is drawn) and a written digit (what the written sum shows).
+//   × one digit :  Number,  × 4
+//   × two digits:  Number,  × 4,  × 2 tens,  Answer
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. SETTINGS
+// ---------------------------------------------------------------------
+const SETTINGS = {
+  maxOne: 9999,      // × one digit: the top number has up to 4 places
+  maxTwo: 999,       // × two digits: up to 3 places (999 × 99 fits on the mat)
+  lotTime: 300,      // ms between lots (groups) arriving
+  beanTime: 90,      // ms between counters moving one by one
+  bundleTime: 40,    // ms between counters leaving when bundling
+  autoPause: 900,    // ms between steps for "Do all steps"
+};
+
+const NAMES  = ['One', 'Ten', 'Hundred', 'Thousand', 'Ten Thousand', 'Lakh'];
+const PLURAL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'lakhs'];
+const SINGLE = ['one', 'ten', 'hundred', 'thousand', 'ten thousand', 'lakh'];
+const DEFAULTS = { one: [23, 4], two: [43, 24] };
+
+
+// ---------------------------------------------------------------------
+// 2. STATE
+// ---------------------------------------------------------------------
+const S = {
+  tab: 'one',        // 'one' or 'two'
+  run: 'all',        // × one digit only: 'all' (multiply all, then tidy) or 'go' (tidy as you go)
+  A: 23, B: 4,       // the two numbers
+  n: 2,              // places on the mat
+  rows: [],          // see makeRow()
+  marks: [],         // small carry digits above the written sum, per place
+  sub: '',           // the split line under the readout, built up step by step
+  steps: [], stepNo: 0,
+  cur: [], curRow: -1,   // what is highlighted
+  rowDone: [],       // × two digits: which partial rows are finished (they get their labels)
+  busy: false,
+};
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const capital = s => s[0].toUpperCase() + s.slice(1);
+
+// digitsOf(23, 3) -> [3, 2, 0]   (ones first)
+function digitsOf(x, n) {
+  const d = String(x).split('').reverse().map(Number);
+  while (d.length < n) d.push(0);
+  return d;
+}
+
+// One row of the mat.
+//   cells[p]   : list of counters in place p: 'a' plain, 'c' carried, 'f' faded
+//   written[p] : the digit shown in the written sum (null = nothing yet)
+//   frames     : how many ten-frames each cell needs
+function makeRow(label, n, lineAbove = false) {
+  return { label, lineAbove, frames: 1,
+           cells: Array.from({ length: n }, () => []),
+           written: Array(n).fill(null),
+           zeroAt: -1 };          // the place holding the "empty ones" 0, if any
+}
+
+
+// ---------------------------------------------------------------------
+// 3. SETTING UP
+// ---------------------------------------------------------------------
+function setUp() {
+  const A = Math.floor(Number($('aInput').value));
+  const B = Math.floor(Number($('bInput').value));
+
+  if (S.tab === 'one') {
+    if (!(A >= 0 && A <= SETTINGS.maxOne)) return showWarning(`Use a number from 0 to ${SETTINGS.maxOne}.`);
+    if (!(B >= 0 && B <= 9)) return showWarning('Multiply by one digit: 0 to 9.');
+  } else {
+    if (!(A >= 1 && A <= SETTINGS.maxTwo)) return showWarning(`Use a number from 1 to ${SETTINGS.maxTwo}.`);
+    if (!(B >= 10 && B <= 99)) return showWarning('Multiply by a two-digit number: 10 to 99.');
+  }
+
+  S.A = A; S.B = B;
+  S.n = Math.max(String(A).length, String(A * B).length);
+  S.marks = Array(S.n).fill(0);
+  S.steps = [];
+  S.stepNo = 0;
+  S.cur = []; S.curRow = -1;
+  S.rowDone = [];
+
+  // Row 0: the number itself, already on the mat
+  const top = makeRow('Number', S.n);
+  digitsOf(A, S.n).forEach((d, p) => {
+    if (p < String(A).length) { top.cells[p] = Array(d).fill('a'); top.written[p] = d; }
+  });
+
+  if (S.tab === 'one') {
+    const prod = makeRow(`× ${B}`, S.n, true);
+    S.rows = [top, prod];
+    planMultiplyRow(1, A, B, S.run, { last: true });
+    S.sub = splitLineOne(A, B);
+  } else {
+    const b0 = B % 10, b1 = Math.floor(B / 10);
+    S.rows = [top,
+              makeRow(`× ${b0}`, S.n, true),
+              makeRow(`× ${b1} tens`, S.n),
+              makeRow('Answer', S.n, true)];
+    // Row 1: A × the ones digit
+    planMultiplyRow(1, A, b0, 'go', { intro: `First row: ${A} × ${b0}. ` });
+    // Row 2: A × the tens digit. A × b1 TENS has no ones, so the 0 goes in first,
+    // then A × b1 is done exactly as before, but starting from the tens place (shift 1).
+    S.steps.push({ kind: 'zero', row: 2, clearMarks: true });
+    planMultiplyRow(2, A, b1, 'go', { shift: 1 });
+    // Row 3: add the two rows
+    planAddRows(1, 2, 3, A * b0, A * b1 * 10);
+    S.sub = `${A} × ${B} = ${A} × (${b0} + ${b1 * 10}) = ${A} × ${b0} + ${A} × ${b1 * 10}`;   // same order as the rows
+  }
+
+  setMessage('Press Next step to start with the ones.');
+  draw();
+}
+
+// The split line for × one digit, e.g. "23 × 4 = (20 + 3) × 4 = 20 × 4 + 3 × 4".
+// If the number has only one non-zero digit, there is nothing to split.
+function splitLineOne(A, k) {
+  const parts = placeParts(A);
+  if (parts.length < 2) return '';
+  return `${A} × ${k} = (${parts.join(' + ')}) × ${k} = ${parts.map(x => `${x} × ${k}`).join(' + ')}`;
+}
+// 2305 -> [2000, 300, 5]   (the non-zero places, biggest first)
+function placeParts(A) {
+  return digitsOf(A, String(A).length)
+    .map((d, p) => d * 10 ** p).filter(x => x > 0).reverse();
+}
+
+// Plan the steps that multiply A by one digit k into row r.
+//   run 'all': multiply every place first, then tidy from the ones.
+//   run 'go' : multiply a place, tidy it, carry, then the next place.
+// The counts are worked out quietly here so we know how big the cells get.
+//   opts.shift: 1 = write the row starting from the tens place (the second row of × two digits)
+function planMultiplyRow(r, A, k, run, opts = {}) {
+  const shift = opts.shift || 0;
+  const lenA = String(A).length;
+  const len = String(A * k).length + shift;   // places the written row will use
+  const d = digitsOf(A, S.n);
+  const count = Array(S.n + 1).fill(0);
+  let biggest = 1, first = true;
+
+  const tidyOrWrite = p => {
+    biggest = Math.max(biggest, count[p]);
+    if (count[p] >= 10) {
+      S.steps.push({ kind: 'tidy', row: r, p });
+      count[p + 1] += Math.floor(count[p] / 10);
+      count[p] %= 10;
+    } else if (p < len) {
+      S.steps.push({ kind: 'write', row: r, p, carryOnly: p - shift >= lenA });
+    }
+  };
+
+  if (run === 'all') {
+    for (let p = 0; p < lenA; p++) {
+      S.steps.push({ kind: 'mult', row: r, p, k, d: d[p], intro: first ? opts.intro : '',
+                     clearMarks: first, lastMult: p === lenA - 1, run });
+      first = false;
+      count[p] += k * d[p];
+    }
+    for (let p = 0; p < S.n; p++) tidyOrWrite(p);
+  } else {
+    // p = the place being written; p - shift = which digit of A it comes from
+    for (let p = shift; p < S.n; p++) {
+      const src = p - shift;
+      if (src < lenA) {
+        const step = { kind: 'mult', row: r, p, k, d: d[src], intro: first ? opts.intro : '',
+                       clearMarks: first && !shift, run, shift };
+        S.steps.push(step);
+        first = false;
+        count[p] += k * d[src];
+        // no tidying needed? then this same click writes the digit (saves a click)
+        if (count[p] < 10 && p < len) { step.writeAfter = true; biggest = Math.max(biggest, count[p]); continue; }
+      }
+      tidyOrWrite(p);
+    }
+  }
+  S.rows[r].frames = Math.max(1, Math.ceil(biggest / 10));
+  S.steps[S.steps.length - 1].endRow = r;   // when this step is done, the row is finished
+}
+
+// Plan adding rows r1 and r2 into row rTo, place by place, with carries.
+function planAddRows(r1, r2, rTo, v1, v2) {
+  const a = digitsOf(v1, S.n), b = digitsOf(v2, S.n);
+  const len = String(v1 + v2).length;
+  // The small steps (add a place, then tidy or write it) are kept in a list
+  // INSIDE one "addAll" step, so one click of Next step does the whole addition.
+  const parts = [];
+  let carry = 0, biggest = 1;
+  for (let p = 0; p < len; p++) {
+    parts.push({ kind: 'add', from: [r1, r2], row: rTo, p });
+    const s = a[p] + b[p] + carry;
+    biggest = Math.max(biggest, s);
+    if (s >= 10) { parts.push({ kind: 'tidy', row: rTo, p }); carry = 1; }
+    else { parts.push({ kind: 'write', row: rTo, p, quiet: true }); carry = 0; }
+  }
+  S.steps.push({ kind: 'addAll', row: rTo, parts, clearMarks: true });
+  S.rows[rTo].frames = Math.max(1, Math.ceil(biggest / 10));
+}
+
+
+// ---------------------------------------------------------------------
+// 4. DRAWING
+// ---------------------------------------------------------------------
+function draw() {
+  const done = S.steps.length && S.stepNo >= S.steps.length;
+  $('readout').textContent = `${S.A} × ${S.B} = ${done ? S.A * S.B : '?'}`;
+  $('readoutSub').textContent = S.sub;
+  drawMat();
+  drawWritten();
+  $('nextBtn').disabled  = S.busy || done;
+  $('allBtn').disabled   = S.busy || done;
+  $('againBtn').disabled = S.busy;
+  $('setUpBtn').disabled = S.busy;
+  document.querySelectorAll('.bbl-tab').forEach(t => t.disabled = S.busy);
+  $('runRow').classList.toggle('hidden', S.tab !== 'one');
+
+  // "Why the 0?" note, e.g. for 43 × 24: 43 × 20 is 43 × 2 tens, so it has no ones ...
+  const showWhy = S.tab === 'two' && done;
+  $('whyNote').classList.toggle('hidden', !showWhy);
+  if (showWhy) {
+    const b1 = Math.floor(S.B / 10), t = S.A * b1;
+    $('whyNote').innerHTML =
+        `<div><b>Why the 0 on the second row?</b> ${S.A} × ${b1 * 10} is ${S.A} × ${b1} tens, so it has no ones. `
+      + `Write 0 in the ones place first, so the answer starts in the tens column. `
+      + `Then do the easier ${S.A} × ${b1} = ${t} next to it: ${t * 10}, the answer for ${S.A} × ${b1 * 10}.</div>`
+      // the second question has no answer on purpose: it is for the class to work out
+      + `<div><b>Why two 0s on the third row, when multiplying by a 3-digit number?</b></div>`;
+  }
+}
+
+// One tray of ten-frames: kinds[i] says what is in slot i (or nothing).
+function trayHTML(kinds, frames) {
+  let html = '<div class="tray">';
+  for (let f = 0; f < frames; f++) {
+    html += '<div class="frame">';
+    for (let i = 0; i < 10; i++) {
+      const kind = kinds[f * 10 + i];
+      if (!kind) { html += '<div class="slot"></div>'; continue; }
+      const cls = kind === 'c' ? 'carried' : kind === 'f' ? 'faded' : '';
+      html += `<div class="slot full"><div class="chip ${cls}"></div></div>`;
+    }
+    html += '</div>';
+  }
+  return html + '</div>';
+}
+
+function drawMat() {
+  const mat = $('mat');
+  mat.style.setProperty('--n', S.n);
+  let html = '<div></div>';
+  for (let p = S.n - 1; p >= 0; p--) html += `<div class="place-name">${NAMES[p]}</div>`;
+
+  S.rows.forEach((row, r) => {
+    // the row being worked on gets its label in teal, matching the boxed digit
+    html += `<div class="row-label ${S.curRow === r && r > 0 ? 'active' : ''}">${row.label}</div>`;
+    for (let p = S.n - 1; p >= 0; p--) {
+      const cells = row.cells[p];
+      // the digit under the tray: the written digit if there is one, otherwise the count
+      let text = row.written[p] !== null ? row.written[p] : (cells.length ? cells.length : '');
+      const over = text !== '' && text > 9;
+      const cur = S.cur.includes(p) && S.curRow === r;
+      html += `<div class="cell ${row.lineAbove ? 'line-above' : ''} ${cur ? 'cur' : ''}" data-r="${r}" data-p="${p}">`
+            + trayHTML(cells, row.frames)
+            + `<div class="digit ${over ? 'over' : ''}">${text}</div></div>`;
+    }
+  });
+  mat.innerHTML = html;
+}
+
+// The written sum.
+//   × one digit :  carries / number / × k / line / answer
+//   × two digits:  carries / number / × B / line / row × b0 / + row × b1 tens / line / answer
+function drawWritten() {
+  const w = $('written');
+  w.style.setProperty('--n', S.n);
+  const cell = (p, inner, extra = '') => `<div class="w-cell ${extra}">${inner}</div>`;
+  let html = '';
+
+  // carries
+  html += cell(null, '', 'w-mark');
+  for (let p = S.n - 1; p >= 0; p--) html += cell(p, S.marks[p] ? S.marks[p] : '', 'w-mark');
+  html += '<div></div>';   // label column
+
+  // the number
+  const lenA = String(S.A).length;
+  html += cell(null, '');
+  for (let p = S.n - 1; p >= 0; p--) html += cell(p, S.rows[0].written[p] ?? '');
+  html += '<div></div>';
+
+  // × the multiplier
+  const bd = digitsOf(S.B, S.n), lenB = String(S.B).length;
+  // the digit we are multiplying by right now gets a teal box:
+  // row 1 uses the ones digit (4 in 24), row 2 the tens digit (2 in 24)
+  const usingDigit = S.curRow === 1 ? 0 : (S.curRow === 2 ? 1 : -1);
+  html += cell(null, '×');
+  for (let p = S.n - 1; p >= 0; p--) html += cell(p, p < lenB ? bd[p] : '', p === usingDigit ? 'using' : '');
+  // × two digits: next to the question, how it splits (shown from the start).
+  // The rows below get labels that match these two parts.
+  if (S.tab === 'two') {
+    const b0 = S.B % 10, b1 = Math.floor(S.B / 10);
+    html += `<div class="w-label">← ${S.A} × (${b0} + ${b1 * 10})<small>= ${S.A} × ${b0} + ${S.A} × ${b1 * 10}</small></div>`;
+  } else {
+    html += '<div></div>';
+  }
+  html += '<div class="w-line"></div>';
+
+  // the result rows (with their sign), and a line before the answer in × two digits
+  const resultRows = S.tab === 'one' ? [[1, '']] : [[1, ''], [2, '+'], [3, '']];
+  resultRows.forEach(([r, sign]) => {
+    if (S.tab === 'two' && r === 3) html += '<div class="w-line"></div>';
+    const row = S.rows[r];
+    html += cell(null, sign);
+    // second row, once finished: a dotted box round the digits of A × b1 (places 1 .. L)
+    const b1 = Math.floor(S.B / 10);
+    const boxed = S.tab === 'two' && r === 2 && S.rowDone[2];
+    const L = String(S.A * b1).length;
+    for (let p = S.n - 1; p >= 0; p--) {
+      const v = row.written[p];
+      const cur = S.cur.includes(p) && S.curRow === r ? 'cur' : '';
+      let box = '';
+      if (boxed && p >= 1 && p <= L) box = `box ${p === L ? 'box-l' : ''} ${p === 1 ? 'box-r' : ''}`;
+      html += cell(p, v ?? '', `${cur} ${row.zeroAt === p ? 'zero' : ''} ${box}`);
+    }
+    // the label: what this row means (only once the row is finished)
+    let label = '';
+    if (S.tab === 'two' && S.rowDone[r]) {
+      if (r === 1) label = `← ${S.A} × ${S.B % 10}`;
+      if (r === 2) label = `← ${S.A} × ${b1 * 10}<small>0 first, then ${S.A} × ${b1} = <span class="dotted">${S.A * b1}</span> → ${S.A * b1 * 10}</small>`;
+    }
+    html += `<div class="w-label">${label}</div>`;
+  });
+  w.innerHTML = html;
+}
+
+// make counters from..to-1 in cell (r, p) pop in
+function popRange(r, p, from, to) {
+  if (reduceMotion) return;
+  const cell = document.querySelector(`.cell[data-r="${r}"][data-p="${p}"]`);
+  if (!cell) return;
+  const chips = cell.querySelectorAll('.chip');
+  for (let i = from; i < to; i++) if (chips[i]) chips[i].classList.add('pop');
+}
+
+function setMessage(t) { const m = $('message'); m.classList.remove('warn'); m.textContent = t; }
+function showWarning(t) { const m = $('message'); m.classList.add('warn'); m.textContent = t; }
+
+// "3 ones", "1 ten", "8 tens"
+const unitWord = (count, p) => `${count} ${count === 1 ? SINGLE[p] : PLURAL[p]}`;
+
+
+// ---------------------------------------------------------------------
+// 5. THE STEPS
+// ---------------------------------------------------------------------
+async function nextStep() {
+  if (S.busy || S.stepNo >= S.steps.length) return;
+  const step = S.steps[S.stepNo];
+  S.busy = true;
+  if (step.clearMarks) S.marks.fill(0);   // a new row starts with no carries written
+  draw();
+  try {
+    if (step.kind === 'mult')  await doMult(step);
+    if (step.kind === 'tidy')  await doTidy(step);
+    if (step.kind === 'write') await doWrite(step);
+    if (step.kind === 'zero')  await doZero(step);
+    if (step.kind === 'add')   await doAdd(step);
+    if (step.kind === 'addAll') await doAddAll(step);
+    if (step.endRow && S.tab === 'two') rowFinished(step.endRow);
+    S.stepNo++;
+    if (S.stepNo >= S.steps.length) finish();
+  } finally {
+    S.busy = false;   // never leave the page locked
+    draw();
+  }
+}
+
+// Multiply one place: k lots of d counters arrive in row r, place p.
+async function doMult({ row: r, p, k, d, intro, lastMult, run, shift }) {
+  S.cur = [p]; S.curRow = r;
+  const cell = S.rows[r].cells[p];
+  const carried = cell.length;            // counters already there from a carry
+  // the shifted row says plain digits, and where the result goes: "3 × 2 = 6, in the tens place"
+  const said = shift ? `${d} × ${k}` : `${unitWord(d, p)} × ${k}`;
+  setMessage(`${intro || ''}${said}`);
+  draw();
+
+  for (let lot = 0; lot < k; lot++) {
+    if (d === 0) break;
+    const from = cell.length;
+    for (let i = 0; i < d; i++) cell.push('a');
+    draw(); popRange(r, p, from, cell.length);
+    await wait(SETTINGS.lotTime);
+  }
+
+  let text = shift
+    ? `${d} × ${k} = ${k * d}, in the ${PLURAL[p]} place: ${unitWord(k * d, p)}`
+    : `${intro || ''}${unitWord(d, p)} × ${k} = ${unitWord(k * d, p)}`;
+  if (carried) text += `, and ${carried} carried makes ${unitWord(cell.length, p)}`;
+  if (S.steps[S.stepNo].writeAfter) {
+    S.rows[r].written[p] = cell.length;
+    text += `. Write ${cell.length}.`;
+  }
+  if (lastMult && run === 'all') {
+    // every place is multiplied: say what is on the mat, and show the parts in the split line
+    const row = S.rows[r];
+    const onMat = [];
+    for (let q = S.n - 1; q >= 0; q--) if (row.cells[q].length) onMat.push(unitWord(row.cells[q].length, q));
+    text = `Every place is multiplied: ${onMat.join(' and ')}. Now tidy up, starting with the ones.`;
+    const parts = placeParts(S.A);
+    if (parts.length >= 2) S.sub += ' = ' + parts.map(x => x * k).join(' + ');
+  }
+  setMessage(text);
+}
+
+// Tidy one place: bundle every full ten and carry them one place left.
+async function doTidy({ row: r, p }) {
+  S.cur = [p, p + 1]; S.curRow = r;
+  const cell = S.rows[r].cells[p];
+  const total = cell.length, tens = Math.floor(total / 10), left = total % 10;
+  setMessage(`${capital(PLURAL[p])}: ${total} = ${unitWord(tens, p + 1)} and ${left}. Bundle and carry ${tens}.`);
+  draw();
+  await wait(SETTINGS.lotTime);
+
+  for (let t = 0; t < tens; t++) {
+    for (let i = 0; i < 10; i++) { cell.pop(); draw(); await wait(SETTINGS.bundleTime); }
+    const next = S.rows[r].cells[p + 1];
+    next.push('c');
+    S.marks[p + 1] = t + 1;
+    draw(); popRange(r, p + 1, next.length - 1, next.length);
+    await wait(SETTINGS.bundleTime * 3);
+  }
+  S.rows[r].written[p] = left;
+  setMessage(`${unitWord(tens, p + 1)} carried. ${left} ${left === 1 ? SINGLE[p] : PLURAL[p]} left: write ${left}.`);
+}
+
+// A place with fewer than 10: just write its digit.
+async function doWrite({ row: r, p, carryOnly, quiet }) {
+  S.cur = [p]; S.curRow = r;
+  const c = S.rows[r].cells[p].length;
+  S.rows[r].written[p] = c;
+  if (quiet) return;                       // the add step already said what happened
+  if (carryOnly) setMessage(`No ${PLURAL[p]} to multiply: just the ${c} carried. Write ${c}.`);
+  else setMessage(`${capital(PLURAL[p])}: ${c}, a single digit. Write ${c}.`);
+}
+
+// The second row starts with the 0 in the ones place.
+// A × b1 TENS can have no ones, so the ones place is always 0. After that,
+// A × b1 is worked out exactly as before, starting from the tens place.
+async function doZero({ row: r }) {
+  const row = S.rows[r];
+  const b1 = Math.floor(S.B / 10);
+  S.curRow = r; S.cur = [0];
+  row.written[0] = 0;
+  row.zeroAt = 0;
+  setMessage(`Second row: ${S.A} × ${b1 * 10} (${S.B} = ${S.B % 10} + ${b1 * 10}). ${S.A} × ${b1} tens has no ones: write 0 first. Then do ${S.A} × ${b1}, starting from the tens place.`);
+}
+
+// Add the two rows in place p: counters are counted down into the answer row.
+async function doAdd({ from, row: r, p }) {
+  S.cur = [p]; S.curRow = r;
+  if (p === 0) S.sub += ` = ${S.A * (S.B % 10)} + ${S.A * Math.floor(S.B / 10) * 10}`;
+  const target = S.rows[r].cells[p];
+  const carried = target.length;
+  const nums = from.map(fr => S.rows[fr].cells[p].filter(k => k !== 'f').length);
+  const parts = [carried ? `${carried} carried` : null, ...nums].filter(x => x !== null).join(' + ');
+  setMessage(`Add the rows. ${capital(PLURAL[p])}: ${parts}`);
+  draw();
+
+  for (const fr of from) {
+    const src = S.rows[fr].cells[p];
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] === 'f') continue;
+      src[i] = 'f';                        // fades in its own row...
+      target.push('a');                    // ...and arrives in the answer
+      draw(); popRange(r, p, target.length - 1, target.length);
+      await wait(SETTINGS.beanTime);
+    }
+  }
+  const s = target.length;
+  setMessage(`Add the rows. ${capital(PLURAL[p])}: ${parts} = ${s}.${s >= 10 ? ' That is 10 or more.' : ` Write ${s}.`}`);
+}
+
+// Add the two rows in one go: every place, from the ones, quickly.
+async function doAddAll({ parts }) {
+  const keep = { ...SETTINGS };
+  SETTINGS.beanTime = Math.min(SETTINGS.beanTime, 50);     // faster than a first-time addition
+  SETTINGS.bundleTime = Math.min(SETTINGS.bundleTime, 25);
+  SETTINGS.lotTime = Math.min(SETTINGS.lotTime, 150);
+  try {
+    for (const part of parts) {
+      if (part.kind === 'add')   await doAdd(part);
+      if (part.kind === 'tidy')  await doTidy(part);
+      if (part.kind === 'write') await doWrite(part);
+    }
+  } finally {
+    Object.assign(SETTINGS, keep);   // put the normal speeds back
+  }
+  const v1 = S.A * (S.B % 10), v2 = S.A * Math.floor(S.B / 10) * 10;
+  setMessage(`Add the two rows, as in column addition: ${v1} + ${v2} = ${v1 + v2}.`);
+}
+
+// × two digits: a partial row is finished. It gets its label in the written sum,
+// and after the second row the "aha" message: the quick way IS A × 20.
+function rowFinished(r) {
+  S.rowDone[r] = true;
+  if (r === 2) {
+    const b1 = Math.floor(S.B / 10);
+    setMessage(`So ${S.A * b1} with a 0 after it is ${S.A} × ${b1 * 10}.`);
+  }
+}
+
+function finish() {
+  S.cur = []; S.curRow = -1;
+  if (S.sub) S.sub += ` = ${S.A * S.B}`;
+  setMessage('Done. Every place has one digit, 0 to 9.');
+}
+
+async function doAll() {
+  while (S.stepNo < S.steps.length) {
+    await nextStep();
+    if (S.stepNo < S.steps.length) { S.busy = true; draw(); await wait(SETTINGS.autoPause); S.busy = false; }
+  }
+  draw();
+}
+
+
+// ---------------------------------------------------------------------
+// 6. WIRING
+// ---------------------------------------------------------------------
+// the two main tabs
+document.querySelectorAll('[data-tab]').forEach(tab => {
+  tab.onclick = () => {
+    if (S.busy) return;
+    S.tab = tab.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('active', t === tab));
+    [$('aInput').value, $('bInput').value] = DEFAULTS[S.tab];
+    $('bInput').max = S.tab === 'one' ? 9 : 99;
+    setUp();
+  };
+});
+// how to run × one digit
+document.querySelectorAll('[data-run]').forEach(tab => {
+  tab.onclick = () => {
+    if (S.busy) return;
+    S.run = tab.dataset.run;
+    document.querySelectorAll('[data-run]').forEach(t => t.classList.toggle('active', t === tab));
+    setUp();
+  };
+});
+
+$('setUpBtn').onclick = setUp;
+$('againBtn').onclick = setUp;
+$('nextBtn').onclick  = nextStep;
+$('allBtn').onclick   = doAll;
+['aInput', 'bInput'].forEach(id =>
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') setUp(); }));
+
+setUp();
+</script>
+</body>
+</html>

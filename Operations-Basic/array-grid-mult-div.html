@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  array-grid.html  —  BBL Math Explorer Club
+  Operations module: multiplication as a grid of squares (an "array")
+  =====================================================================
+
+  WHAT THIS TOOL SHOWS
+  --------------------
+  Equal groups, laid out as a rectangle of small squares: each ROW is
+  one group. 3 × 7 is read two ways, and the tool always shows both:
+      3 groups of 7
+      A group of 7 taken 3 times
+  (The FIRST number is always how many times the group is taken, i.e.
+  the number of rows; the SECOND is how many are in each group, i.e.
+  the squares in each row. We never read 3 × 7 as "3 taken 7 times".)
+  The grid itself says so: "7 in each group" along the top and
+  "taken 3 times" down the left.
+
+    • Row by row: the rows light up one at a time and the readout adds
+      them, ending with  3 × 7 = 7 + 7 + 7 = 21  and
+      "Multiplying is repeated addition of equal groups."
+    • Turn: the whole grid turns a quarter turn. 3 rows of 7 becomes
+      7 rows of 3, and it is obviously the same 21 squares:
+      3 × 7 = 7 × 3  (order doesn't matter, without naming it).
+    • Split: a line cuts the grid in two, between columns or between
+      rows. The two parts get different colours and the readout says
+        3 × 7 = 3 × 5 + 3 × 2       (21 = 15 + 6)
+      Move the line with the arrow buttons or by dragging it.
+      (Breaking up a multiplication; "distributivity", not named.)
+    • 0 and 1: 0 rows is no squares at all; 1 row of 7 is just 7.
+
+  DIVIDE (two tabs; "Divide: split" and factors can come later)
+    Tab "÷ ? × B = C" (grouping):  [28] ÷ [7]  "How many groups of 7 can you make from 28?"
+      Squares appear one at a time and fill ROW BY ROW, 7 to a row.
+      Count the rows: 4. With 30, the last 2 squares make an incomplete
+      row, in orange: "2 left over".
+    Tab "÷ A × ? = C" (sharing):   [28] ÷ [7]  "Share 28 equally into 7 groups. How many in each?"
+      Squares are DEALT COLUMN BY COLUMN, one to each of the 7 rows in
+      turn, like dealing cards. Count how long each row is: 4. With 30,
+      the last 2 can't go round everyone, so they are set aside in an
+      orange "left over" pile (giving them out would make the rows unequal).
+    The same 28 ÷ 7 = 4 both ways, but two pictures: 4 rows of 7, or
+    7 rows of 4. At the end the readout shows the answer and the fact
+    family: 4 × 7 = 28 · 28 ÷ 7 = 4 · 28 ÷ 4 = 7.
+
+  FILES
+  -----
+  Everything is inside this one file, so it can be shared on its own.
+  The "SHARED BBL STYLE" block in the <head> is identical in every BBL
+  Math tool; the "Styles used ONLY by this tool" block is just for this one.
+
+  HOW THE CODE IS ORGANISED (search for these headings)
+    1. SETTINGS          sizes and limits
+    2. STATE             everything the tool remembers
+    3. LAYOUT            where the grid sits and how big a square is
+    4. DRAWING           squares, the split line and the labels
+    5. TURN              the quarter-turn animation
+    6. ADD ROW BY ROW    lighting up the rows one at a time
+    7. SPLIT             choosing and moving the split line
+    8. READOUT/MESSAGES  the big equation and hints
+    9. WIRING            connecting buttons to functions, and start-up
+  =====================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- makes the page fit phone and tablet screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multiplying and Dividing with a Grid</title>
+
+  <!-- =================================================================
+       SHARED BBL STYLE  (start)
+       This block is the same in every BBL Math tool. It is kept inside
+       each file so a tool can be shared as ONE file for feedback.
+       If you change it here, copy the same change into the other tools.
+       Later, this whole block can be moved out into a separate
+       bbl-math.css file and replaced by one line:
+           <link rel="stylesheet" href="bbl-math.css">
+       ================================================================= -->
+  <style>
+/* =====================================================================
+   SHARED LOOK for all BBL Math Explorer tools
+   =====================================================================
+
+   HOW THIS BLOCK IS USED
+   ----------------------
+   Every tool (number-line-jumps.html, exchange-add.html, ...) carries an
+   identical copy of this block. Change a colour or a text size here, then
+   copy the same change into the other tools so they all keep matching.
+
+   THE ONE SAFETY RULE
+   -------------------
+   Adding a new style here is always safe.
+   Renaming or deleting an existing style can break an older tool that
+   still uses the old name. After any rename/delete, open every tool once
+   and check it still looks right.
+
+   The file is in sections:
+     1. Colours and sizes (the "design tokens")
+     2. The page
+     3. Header
+     4. Panels and rows of controls
+     5. Buttons
+     6. Inputs and dropdowns
+     7. Tabs (switching between modes)
+     8. Readout (the big expression) and messages
+     9. Number line drawings (SVG) — shared by every number-line tool
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. COLOURS AND SIZES
+   ---------------------------------------------------------------------
+   ":root" means "the whole page". Anything written as --name: value;
+   is a VARIABLE. Elsewhere we use it as var(--name).
+   Keeping all colours here means we choose them once and reuse them.
+   The meaning of each colour stays the same across all tools, so kids
+   learn it: green always means "forward / adding", red "back / taking".
+   --------------------------------------------------------------------- */
+:root {
+  /* backgrounds */
+  --bg:        #fbf8f2;   /* warm off-white page: easier on a projector than pure white */
+  --panel:     #ffffff;   /* white cards that hold the controls */
+  --border:    #e4ddcf;   /* soft border around cards */
+
+  /* text */
+  --ink:       #1f2933;   /* main text: near-black */
+  --ink-soft:  #5b6670;   /* quieter text: hints, tick numbers */
+
+  /* meaning colours */
+  --accent:    #1f7a8c;   /* teal: main buttons, "you are here" marker */
+  --forward:   #2a9d4b;   /* green: moving forward, adding */
+  --back:      #d1495b;   /* red: moving back, taking away */
+  --highlight: #e07a1f;   /* orange: "notice this" — targets, leftovers */
+  --ghost:     #9aa5b1;   /* grey: "what would happen if..." */
+
+  /* drawing */
+  --line:      #2f3a45;   /* the number line and its ticks */
+
+  /* shape and type */
+  --radius:    12px;      /* how rounded the corners are */
+  --font: system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+          /* system fonts only: the tools keep working with no internet */
+
+  /* BIG text sizes, because these tools are shown on a projector */
+  --fs-base:   20px;      /* ordinary text and buttons */
+  --fs-big:    30px;      /* the main readout (e.g. 38 + 25 = 63) */
+  --fs-title:  32px;      /* page title */
+}
+
+
+/* ---------------------------------------------------------------------
+   2. THE PAGE
+   --------------------------------------------------------------------- */
+
+/* "box-sizing: border-box" makes width/height include padding and
+   border. It makes layouts far less surprising, so we set it everywhere. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.4;
+}
+
+/* .bbl-page centres the tool and stops it getting too wide on a big screen */
+.bbl-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+
+/* ---------------------------------------------------------------------
+   3. HEADER: tool title and a one-line subtitle
+   --------------------------------------------------------------------- */
+.bbl-header h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.bbl-header p {
+  margin: 4px 0 16px;
+  color: var(--ink-soft);
+}
+
+
+/* ---------------------------------------------------------------------
+   4. PANELS AND ROWS
+   --------------------------------------------------------------------- */
+
+/* A white card that groups related controls */
+.bbl-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+/* A row of controls that wraps onto the next line on small screens.
+   "display: flex" lines children up side by side;
+   "flex-wrap: wrap" lets them wrap; "gap" puts space between them. */
+.bbl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.bbl-row + .bbl-row { margin-top: 12px; }   /* space between stacked rows */
+
+/* Small grey label in front of an input, e.g. "Jump size" */
+.bbl-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* A thin vertical divider between groups inside a row */
+.bbl-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+
+/* ---------------------------------------------------------------------
+   5. BUTTONS
+   ---------------------------------------------------------------------
+   Use class="bbl-btn" for every button, then add ONE colour class:
+     bbl-btn primary   teal   (the main action)
+     bbl-btn forward   green  (add / move forward)
+     bbl-btn back      red    (take away / move back)
+     bbl-btn quiet     white  (undo, clear, less important)
+   --------------------------------------------------------------------- */
+.bbl-btn {
+  font: inherit;               /* use the page font, not the browser's */
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.05s, filter 0.15s;
+}
+.bbl-btn:hover   { filter: brightness(1.08); }
+.bbl-btn:active  { transform: translateY(1px); }   /* tiny "press" feel */
+
+.bbl-btn.primary { background: var(--accent); }
+.bbl-btn.forward { background: var(--forward); }
+.bbl-btn.back    { background: var(--back); }
+.bbl-btn.quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+/* While an animation runs, the tool disables its buttons */
+.bbl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   6. INPUTS AND DROPDOWNS
+   --------------------------------------------------------------------- */
+.bbl-input,
+.bbl-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+.bbl-input { width: 6.5em; text-align: center; font-weight: 700; }
+.bbl-input:focus,
+.bbl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.bbl-input:disabled,
+.bbl-select:disabled { opacity: 0.5; }
+
+
+/* ---------------------------------------------------------------------
+   7. TABS: switching between modes of one tool
+   ---------------------------------------------------------------------
+   <div class="bbl-tabs">
+     <button class="bbl-tab active">Mode A</button>
+     <button class="bbl-tab">Mode B</button>
+   </div>
+   The tool's script moves the "active" class when a tab is clicked.
+   --------------------------------------------------------------------- */
+.bbl-tabs {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;              /* keeps the inner corners rounded */
+}
+.bbl-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.bbl-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bbl-tab:disabled { cursor: not-allowed; opacity: 0.6; }
+
+
+/* ---------------------------------------------------------------------
+   8. READOUT AND MESSAGES
+   ---------------------------------------------------------------------
+   .bbl-readout  the big line kids read, e.g. "38 + 2 + 23 = 63"
+   .bbl-readout-sub   a smaller second line, e.g. "Same as 38 + 25"
+   .bbl-message  a hint or warning under the drawing
+   --------------------------------------------------------------------- */
+.bbl-readout {
+  font-size: var(--fs-big);
+  font-weight: 700;
+  min-height: 1.4em;             /* keeps the layout still when it is empty */
+  text-align: center;
+}
+.bbl-readout-sub {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  min-height: 1.4em;
+  text-align: center;
+}
+.bbl-message {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.bbl-message.warn { color: var(--back); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   9. NUMBER LINE DRAWINGS (SVG)
+   ---------------------------------------------------------------------
+   SVG is the drawing language the tools use for the number line.
+   SVG shapes are styled with "stroke" (the outline colour), "fill"
+   (the inside colour) and "stroke-width" (outline thickness), instead
+   of the "color"/"background" used for ordinary page elements.
+   These classes are shared so every number-line tool looks the same.
+   --------------------------------------------------------------------- */
+
+/* The box the drawing sits in. The SVG stretches to the full width. */
+.bbl-stage {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+.bbl-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* the line itself and its ticks */
+.nl-line        { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.nl-tick        { stroke: var(--line); stroke-width: 1.5; }
+.nl-tick-round  { stroke-width: 3; }          /* round numbers: thicker tick */
+.nl-tick-label  { font-size: 20px; fill: var(--ink-soft); text-anchor: middle; }
+
+/* "you are here" and "you started here" */
+.nl-marker      { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.nl-start       { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.nl-landing     { font-size: 20px; font-weight: 700; fill: var(--accent); text-anchor: middle; }
+
+/* jump arcs. "fill: none" because an arc is just an outline. */
+.nl-jump         { fill: none; stroke-width: 4; stroke-linecap: round; }
+.nl-jump.forward { stroke: var(--forward); }
+.nl-jump.back    { stroke: var(--back); }
+.nl-jump.ghost   { stroke: var(--ghost); stroke-dasharray: 8 8; }  /* dashed */
+
+/* the "+5" / "−17" written on top of each arc */
+.nl-jump-label         { font-size: 24px; font-weight: 700; text-anchor: middle; }
+.nl-jump-label.forward { fill: var(--forward); }
+.nl-jump-label.back    { fill: var(--back); }
+.nl-jump-label.ghost   { fill: var(--ghost); }
+
+/* arrowheads at the end of arcs (they sit inside <marker> elements) */
+.nl-arrow.forward { fill: var(--forward); }
+.nl-arrow.back    { fill: var(--back); }
+.nl-arrow.ghost   { fill: var(--ghost); }
+
+/* things to notice: a target and the leftover gap */
+.nl-target   { stroke: var(--highlight); stroke-width: 5; stroke-linecap: round; }
+.nl-leftover { fill: var(--highlight); opacity: 0.85; }
+.nl-note     { font-size: 20px; font-weight: 700; fill: var(--highlight); text-anchor: middle; }
+  </style>
+  <!-- ======================= SHARED BBL STYLE  (end) ================= -->
+
+  <!-- Styles used ONLY by this tool. Everything general is in the SHARED BBL STYLE block above -->
+  <style>
+    .hidden { display: none !important; }
+
+    /* let the grid spill past the drawing's edge while it turns */
+    #stage { overflow: visible; }
+
+    /* the big readout, a little smaller than in the other tools (it can be
+       a long sentence here), and the same size in both tabs */
+    #readoutMain { font-size: 24px; }
+
+    /* an empty second readout line takes no space, so the grid moves up */
+    #readoutSub:empty { display: none; }
+
+    /* title on the left, mode tabs on the right ("space-between" pushes
+       them to the two ends); on a narrow screen the tabs wrap underneath */
+    .head-row { display: flex; justify-content: space-between; align-items: flex-start;
+                flex-wrap: wrap; gap: 10px; }
+    .head-row > div { flex: 1 1 320px; min-width: 0; }   /* the title side gives way first */
+    .head-row h1 { font-size: 28px; }
+    .head-row .mode-tabs { flex: 0 0 auto; }               /* the tabs keep their own width */
+    /* a group of buttons that belongs to one mode, kept on one line */
+    .mode-group { display: inline-flex; align-items: center; gap: 10px; }
+
+    /* the multiplication in the top row:  [−][3][+]  ×  [−][7][+] */
+    .factor { display: inline-flex; align-items: center; }
+    .factor-row { display: inline-flex; align-items: center; gap: 6px; }
+    .times-sign { font-size: 34px; font-weight: 700; margin: 0 4px; }
+
+    /* the two phrases, right under the numbers in the control panel:
+       they change the moment a number changes */
+    .phrases { font-size: 24px; font-weight: 700; color: var(--accent); min-height: 1.4em; }
+
+    /* the narrow number boxes, with − and + beside them */
+    .num-box { width: 3.2em !important; }
+    .step-btn { padding: 6px 12px; min-width: 44px; }
+
+    /* ---------- the squares ---------- */
+    /* Two colours, one for each part when the grid is split.
+       With no split, every square is part 0 (teal). */
+    .cell        { stroke: none; }
+    .cell.p0     { fill: #7cc0cc; }              /* pale teal */
+    .cell.p1     { fill: #f2b277; }              /* pale orange */
+    .cell.dim    { opacity: 0.18; }              /* rows not added yet */
+
+    /* the split line: thick and dashed, so it reads as "cut here" */
+    .split-line  { stroke: var(--ink); stroke-width: 4; stroke-dasharray: 10 6; }
+    .split-grip  { fill: var(--ink); cursor: grab; }
+
+    /* the size labels: a thin bracket with a number on it */
+    .size-bracket { fill: none; stroke: var(--ink-soft); stroke-width: 2; }
+    .size-label   { font-size: 24px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+    .size-label.left { text-anchor: end; }        /* "taken 3 times" ends just left of its bracket */
+    .size-label.p0 { fill: #1f7a8c; }            /* darker teal, to match part 0 */
+    .size-label.p1 { fill: #c4620f; }            /* darker orange, to match part 1 */
+
+    /* Divide: the remainder squares (an incomplete row, or the left-over
+       pile) in full orange, "notice this" */
+    .cell.rem { fill: var(--highlight); }
+    /* a label that starts at its point instead of being centred on it */
+    .size-label.start { text-anchor: start; }
+
+    /* Stories under the grid: everyday word problems with the numbers
+       in the boxes filled in */
+    .stories h2 { margin: 0 0 6px; font-size: 20px; color: var(--ink-soft); }
+    .stories ul { margin: 0; padding-left: 1.2em; }
+    .stories li { margin: 4px 0; }
+
+    /* the readout area under the drawing */
+    #readoutArea { margin: 0 0 12px; }           /* sits between the controls and the grid */
+    /* colour the two parts of the equation like the two parts of the grid */
+    .part0 { color: #1f7a8c; }
+    .part1 { color: #c4620f; }
+  </style>
+</head>
+
+<body>
+<div class="bbl-page">
+
+  <!-- ========================= HEADER ========================= -->
+  <!-- The title on the left and the two modes on the right, on one line,
+       so the controls below need fewer rows and the grid stays in view. -->
+  <header class="bbl-header head-row">
+    <div>
+      <h1>Multiplying and Dividing with a Grid</h1>
+      <p>Equal groups, laid out as rows of squares.</p>
+    </div>
+    <div class="bbl-tabs mode-tabs">
+      <button class="bbl-tab active" data-mode="groups">× Equal groups</button>
+      <button class="bbl-tab" data-mode="split">× Split</button>
+      <!-- The two divisions, named as a multiplication with one number missing
+           (the first number counts the groups):
+             ? × B = C   how many groups of B make C?   (grouping)
+             A × ? = C   A groups: how many in each?   (sharing)         -->
+      <button class="bbl-tab" data-mode="group">÷ ? × B = C</button>
+      <button class="bbl-tab" data-mode="share">÷ A × ? = C</button>
+    </div>
+  </header>
+
+  <!-- ============== CONTROLS ============== -->
+  <div class="bbl-panel">
+    <!-- first row: the size of the grid, Turn, and Add row by row -->
+    <div class="bbl-row">
+      <!-- the multiplication itself:  [3] × [7]
+           first number: how many times the group is taken (the rows)
+           second number: how many in each group (squares in each row) -->
+      <div class="factor mul-only">
+        <div class="factor-row">
+          <button id="rowsMinus" class="bbl-btn quiet step-btn">−</button>
+          <input id="rowsInput" class="bbl-input num-box" type="number" min="0" max="12" value="3">
+          <button id="rowsPlus" class="bbl-btn quiet step-btn">+</button>
+        </div>
+      </div>
+      <span class="times-sign mul-only">×</span>
+      <div class="factor mul-only">
+        <div class="factor-row">
+          <button id="colsMinus" class="bbl-btn quiet step-btn">−</button>
+          <input id="colsInput" class="bbl-input num-box" type="number" min="0" max="12" value="7">
+          <button id="colsPlus" class="bbl-btn quiet step-btn">+</button>
+        </div>
+      </div>
+
+      <!-- Divide (both tabs):  [28] ÷ [7]  -->
+      <span class="mode-group div-only hidden">
+        <input id="totalInput" class="bbl-input num-box" type="number" min="0" value="28">
+        <span class="times-sign">÷</span>
+        <input id="divisorInput" class="bbl-input num-box" type="number" min="0" max="12" value="7">
+      </span>
+
+      <div class="bbl-divider"></div>
+
+      <!-- Equal groups mode -->
+      <span class="mode-group groups-only">
+        <button id="addRowsBtn" class="bbl-btn forward">Row by row</button>
+      </span>
+
+      <!-- Split mode: where the line goes, and moving it (it can also be dragged) -->
+      <span class="mode-group split-only hidden">
+        <div class="bbl-tabs split-tabs">
+          <button class="bbl-tab active" data-split="cols">┃ Between columns</button>
+          <button class="bbl-tab" data-split="rows">━ Between rows</button>
+        </div>
+        <button id="splitBack" class="bbl-btn quiet step-btn" title="Move the line back">◀</button>
+        <button id="splitFwd"  class="bbl-btn quiet step-btn" title="Move the line forward">▶</button>
+      </span>
+
+      <!-- Divide: fill (grouping) or deal (sharing), and start again -->
+      <span class="mode-group div-only hidden">
+        <button id="divideBtn" class="bbl-btn back">Fill row by row</button>
+        <button id="divClearBtn" class="bbl-btn quiet">Clear</button>
+      </span>
+
+      <!-- Turn works in Equal groups and Split: a split turns along with the grid -->
+      <button id="turnBtn" class="bbl-btn primary mul-only">Turn ↻</button>
+    </div>
+
+    <!-- the two ways of reading the numbers above:
+         "3 groups of 7 · A group of 7 taken 3 times" -->
+    <div class="bbl-row">
+      <div id="phrases" class="phrases"></div>
+    </div>
+
+  </div>
+
+  <!-- ============== READOUT ==============
+       Placed ABOVE the grid, so whatever it says is always in view next
+       to the buttons, however tall the grid is. -->
+  <div id="readoutArea">
+    <div id="readoutMain" class="bbl-readout"></div>
+    <div id="readoutSub" class="bbl-readout-sub"></div>
+    <p id="message" class="bbl-message"></p>
+  </div>
+
+  <!-- ============== THE DRAWING ============== -->
+  <!-- viewBox="0 0 1000 470": our own coordinates, 1000 wide and 470 tall.
+       The SVG stretches to fit the screen. -->
+  <div class="bbl-stage">
+    <svg id="stage" viewBox="0 0 1000 470" role="img" aria-label="Grid of squares"></svg>
+  </div>
+
+  <!-- ============== STORIES ==============
+       Everyday word problems that are this same multiplication or division,
+       with the numbers from the boxes. Below the grid, so they never push
+       the readout or the picture off the screen: scroll down for them. -->
+  <div id="storiesPanel" class="bbl-panel stories" style="margin-top: 14px;">
+    <h2>How can we answer this?</h2>
+    <ul id="storyList"></ul>
+  </div>
+
+
+</div>
+
+<script>
+/* =====================================================================
+   1. SETTINGS
+   ===================================================================== */
+const MAX = 12;          // at most 12 rows and 12 squares in a row
+const W = 1000;          // drawing width  (SVG viewBox units)
+const H = 360;           // the TALLEST the drawing can get (a 12 × 12 grid)
+const CX = W / 2;        // the grid is always centred on (CX, CY), so a
+let CY = H / 2;          // quarter turn lands exactly in place. CY is worked
+                         // out again in layout(), because the drawing's
+                         // height shrinks to fit smaller grids.
+const ROOM = 110;        // space above and below the grid for the labels and the grip
+const MAX_CELL = 46;     // the biggest a square (plus its gap) can be
+const GAP = 5;           // the gap between squares, so each one can be counted
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+
+/* =====================================================================
+   2. STATE — everything the tool remembers
+   ===================================================================== */
+const state = {
+  rows: 3,            // how many rows
+  cols: 7,            // how many squares in each row (= how many columns)
+  split: "none",      // "none", "cols" (a line between columns) or "rows" (between rows)
+  at: 5,              // where the line is: after this many columns (or rows)
+  shownRows: null,    // Add row by row: how many rows are lit so far (null = all)
+  busy: false,        // true while something is animating
+
+  mode: "groups",     // the tab: "groups", "split", "group" (÷ grouping) or "share" (÷ sharing)
+  // Divide: the division being shown, or null before the button is pressed
+  //   { total, d, q, r, placed, done }   e.g. 30 ÷ 7: q = 4, r = 2
+  //   placed = how many squares have appeared so far
+  div: null
+};
+
+
+/* =====================================================================
+   3. LAYOUT — where the grid sits and how big a square is
+   =====================================================================
+   "pitch" is the distance from one square to the next (square + gap).
+   It is worked out from the BIGGER of rows and columns, so the squares
+   stay the same size when the grid turns (3 × 7 and 7 × 3 use the same
+   size), and the turn animation lands exactly on the new grid.       */
+function layout() {
+  return layoutFor(state.rows, state.cols);
+}
+
+// The same, for any number of rows and columns (Divide uses it for the
+// rectangle its squares will end up making)
+function layoutFor(rows, cols) {
+  const biggest = Math.max(rows, cols, 1);
+  const pitch = Math.min(MAX_CELL, (H - ROOM) / biggest);
+
+  // The drawing is only as tall as the grid needs right now (its rows),
+  // so a wide, short grid gets a short drawing and the page doesn't
+  // scroll. During a turn the grid may spill over the edge for a moment:
+  // the SVG is allowed to draw outside its box ("overflow: visible").
+  const viewH = Math.round(Math.max(rows, 1) * pitch + ROOM);
+  svg.setAttribute("viewBox", `0 0 ${W} ${viewH}`);
+  CY = viewH / 2 + 8;           // a little lower than the middle: the top label needs room
+
+  const gridW = cols * pitch;
+  const gridH = rows * pitch;
+  return {
+    pitch: pitch,
+    size: pitch - GAP,             // the square itself
+    x0: CX - gridW / 2,            // top-left corner of the grid
+    y0: CY - gridH / 2,
+    gridW: gridW,
+    gridH: gridH
+  };
+}
+
+
+/* =====================================================================
+   4. DRAWING — redraw everything from the state
+   ===================================================================== */
+const svg = document.getElementById("stage");
+
+// Make one SVG shape (same helper as in the other BBL tools)
+function svgEl(tag, attrs, parent) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const name in attrs) el.setAttribute(name, attrs[name]);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+function svgText(x, y, words, className, parent) {
+  const t = svgEl("text", { x: x, y: y, class: className }, parent);
+  t.textContent = words;
+  return t;
+}
+
+// The layers. "turning" holds the squares and the split line: it is the
+// part that rotates in the Turn animation. "labels" holds the numbers
+// around the edge, which are hidden while the grid turns.
+let turning, labels;
+
+// Which part (0 or 1) a square belongs to, given the split line
+function partOf(r, c) {
+  if (state.split === "cols") return c < state.at ? 0 : 1;   // left part / right part
+  if (state.split === "rows") return r < state.at ? 0 : 1;   // top part / bottom part
+  return 0;
+}
+
+function drawAll() {
+  svg.innerHTML = "";
+  turning = svgEl("g", {}, svg);
+  labels  = svgEl("g", {}, svg);
+  const L = layout();
+
+  // ---- the squares ----
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      let cls = "cell p" + partOf(r, c);
+      // during Add row by row, rows not added yet are faint
+      if (state.shownRows !== null && r >= state.shownRows) cls += " dim";
+      svgEl("rect", {
+        x: L.x0 + c * L.pitch + GAP / 2,
+        y: L.y0 + r * L.pitch + GAP / 2,
+        width: L.size, height: L.size, rx: 4,
+        class: cls
+      }, turning);
+    }
+  }
+
+  // ---- the split line, with a round grip to drag ----
+  if (state.split === "cols") {
+    const x = L.x0 + state.at * L.pitch;
+    svgEl("line", { x1: x, y1: L.y0 - 14, x2: x, y2: L.y0 + L.gridH + 14, class: "split-line" }, turning);
+    svgEl("circle", { cx: x, cy: L.y0 + L.gridH + 26, r: 11, class: "split-grip" }, turning);
+  } else if (state.split === "rows") {
+    const y = L.y0 + state.at * L.pitch;
+    svgEl("line", { x1: L.x0 - 14, y1: y, x2: L.x0 + L.gridW + 14, y2: y, class: "split-line" }, turning);
+    svgEl("circle", { cx: L.x0 + L.gridW + 26, cy: y, r: 11, class: "split-grip" }, turning);
+  }
+
+  drawSizeLabels(L);
+}
+
+// The numbers along the top (squares in each row) and down the left
+// (rows), each on a thin bracket. With a split, the split side gets two
+// brackets, one for each part, in the part's colour.
+function drawSizeLabels(L) {
+  if (state.rows === 0 || state.cols === 0) return;
+
+  // along the top
+  const yTop = L.y0 - 22;
+  //   no split:      "7 in each group"
+  //   column split:  "5" and "2", in the two part colours
+  if (state.split === "cols") {
+    topBracket(L.x0, L.x0 + state.at * L.pitch, yTop, state.at, "p0");
+    topBracket(L.x0 + state.at * L.pitch, L.x0 + L.gridW, yTop, state.cols - state.at, "p1");
+  } else {
+    topBracket(L.x0, L.x0 + L.gridW, yTop, `${state.cols} in each group`, "");
+  }
+
+  // down the left
+  const xLeft = L.x0 - 22;
+  //   no split:   "taken 3 times"
+  //   row split:  "taken 2 times" and "taken 1 time", in the part colours
+  if (state.split === "rows") {
+    leftBracket(L.y0, L.y0 + state.at * L.pitch, xLeft, takenWords(state.at), "p0");
+    leftBracket(L.y0 + state.at * L.pitch, L.y0 + L.gridH, xLeft, takenWords(state.rows - state.at), "p1");
+  } else {
+    leftBracket(L.y0, L.y0 + L.gridH, xLeft, takenWords(state.rows), "");
+  }
+}
+
+// a bracket  |‾‾‾‾‾‾‾|  above the grid from x1 to x2, with a number on top
+function topBracket(x1, x2, y, n, part) {
+  svgEl("path", { d: `M ${x1 + 3} ${y + 8} V ${y} H ${x2 - 3} V ${y + 8}`, class: "size-bracket" }, labels);
+  svgText((x1 + x2) / 2, y - 8, n, "size-label " + part, labels);
+}
+// the same bracket, standing up, to the left of the grid; the words end
+// just left of it ("left" makes the text end there instead of centring)
+function leftBracket(y1, y2, x, words, part) {
+  svgEl("path", { d: `M ${x + 8} ${y1 + 3} H ${x} V ${y2 - 3} H ${x + 8}`, class: "size-bracket" }, labels);
+  svgText(x - 12, (y1 + y2) / 2 + 8, words, "size-label left " + part, labels);
+}
+
+// "taken 3 times", or "taken 1 time" (one, not ones)
+function takenWords(n) {
+  return `taken ${n} time${n === 1 ? "" : "s"}`;
+}
+
+// "3 groups of 7", or "1 group of 7"
+function groupsWords(n, size) {
+  return `${n} group${n === 1 ? "" : "s"} of ${size}`;
+}
+
+
+/* =====================================================================
+   5. TURN — the quarter-turn animation
+   =====================================================================
+   The squares and the split line turn a quarter turn (90°) clockwise
+   around the centre of the grid. Because the squares are square and the
+   grid is centred, after the turn they sit exactly where the squares of
+   the new grid (rows and columns swapped) will be drawn.
+   A clockwise turn moves the LEFT side to the TOP, so a line "after 5
+   columns" becomes a line "after 5 rows": the parts keep their colours. */
+async function turnGrid() {
+  if (state.busy || state.rows === 0 || state.cols === 0) return;
+  setBusy(true);
+  labels.style.opacity = 0;                       // hide the numbers while turning
+
+  // transform-box "view-box" makes transform-origin use our own
+  // SVG coordinates, so the turn happens around (CX, CY)
+  turning.style.transformBox = "view-box";
+  turning.style.transformOrigin = `${CX}px ${CY}px`;
+  await turning.animate(
+    [{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }],
+    { duration: 800, easing: "ease-in-out" }
+  ).finished;
+
+  const before = groupsWords(state.rows, state.cols);
+  // swap rows and columns; a column split becomes a row split and back
+  [state.rows, state.cols] = [state.cols, state.rows];
+  if (state.split === "cols") state.split = "rows";
+  else if (state.split === "rows") state.split = "cols";
+  syncInputs();
+  activateSplitTab();
+  drawAll();
+  setBusy(false);
+  updateReadout();
+  say(`Turned: ${before} is the same as ${groupsWords(state.rows, state.cols)}: the same ${state.rows * state.cols} squares.`);
+}
+
+
+/* =====================================================================
+   6. ADD ROW BY ROW — the rows light up one at a time
+   =====================================================================
+   Shows multiplication as repeated addition:  7 + 7 + 7 = 21.         */
+async function addRowByRow() {
+  if (state.busy || state.rows === 0 || state.cols === 0) return;
+  setBusy(true);
+  say("");
+  const parts = [];
+  for (let k = 1; k <= state.rows; k++) {
+    state.shownRows = k;                 // light up the first k rows
+    drawAll();
+    parts.push(state.cols);
+    showReadout(shortSum(parts) + ` = ${k * state.cols}`, `A group of ${state.cols} taken ${k} time${k > 1 ? "s" : ""} so far`);
+    await wait(Math.max(350, Math.min(800, 5000 / state.rows)));
+  }
+  state.shownRows = null;                // back to normal
+  drawAll();
+  setBusy(false);
+  // e.g.  "4 × 6 = 6 + 6 + 6 + 6 = 24"
+  //       "Multiplying is repeated addition of equal groups."
+  showReadout(`${state.rows} × ${state.cols} = ` + shortSum(parts) + ` = ${state.rows * state.cols}`,
+              "Multiplying is repeated addition of equal groups.");
+  showPhrases();
+  say("");
+}
+
+// "7 + 7 + 7", shortened when there are many: "7 + 7 + … + 7 (10 times)"
+function shortSum(parts) {
+  if (parts.length <= 8) return parts.join(" + ");
+  return `${parts[0]} + ${parts[0]} + … + ${parts[0]}  (${parts.length} times)`;
+}
+
+// wait(ms) is a Promise that is kept after ms milliseconds
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+
+/* =====================================================================
+   7. SPLIT — choosing and moving the split line
+   ===================================================================== */
+
+// How many columns (or rows) the line can be after: 1 up to one less than
+// the total, so both parts always have at least one column (or row).
+function splitLimit() {
+  return state.split === "cols" ? state.cols : state.rows;
+}
+
+// Choose "none", "cols" or "rows"
+function setSplit(kind) {
+  if (state.busy) return;
+  const total = kind === "cols" ? state.cols : state.rows;
+  if (kind !== "none" && total < 2) {
+    warn(kind === "cols" ? "A row needs at least 2 squares to split between columns."
+                         : "You need at least 2 rows to split between rows.");
+    activateSplitTab();
+    return;
+  }
+  state.split = kind;
+  // start the line roughly in the middle, but never on the edge
+  if (kind !== "none") state.at = Math.max(1, Math.min(total - 1, Math.ceil(total / 2)));
+  activateSplitTab();
+  drawAll();
+  updateReadout();
+  if (kind !== "none") say("Move the line with ◀ ▶ or drag it: the two parts change, the total doesn't.");
+}
+
+// Move the line one column (or row) back (-1) or forward (+1)
+function moveSplit(step) {
+  if (state.busy || state.split === "none") return;
+  const next = state.at + step;
+  if (next < 1 || next > splitLimit() - 1) return;   // stay inside the grid
+  state.at = next;
+  drawAll();
+  updateReadout();
+}
+
+// Highlight the split tab that matches the state
+function activateSplitTab() {
+  document.querySelectorAll(".split-tabs .bbl-tab").forEach(t =>
+    t.classList.toggle("active", t.dataset.split === state.split));
+}
+
+// ---- dragging the line ----
+// The pointer's screen position is turned into SVG coordinates with
+// getScreenCTM().inverse() (the "undo" of how the SVG was stretched),
+// then into the nearest gap between columns (or rows).
+let dragging = false;
+
+function svgPoint(evt) {
+  const p = svg.createSVGPoint();
+  p.x = evt.clientX;
+  p.y = evt.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+svg.addEventListener("pointerdown", evt => {
+  if (state.split === "none" || state.busy) return;
+  dragging = true;
+  svg.setPointerCapture(evt.pointerId);   // keep getting moves even off the SVG
+  dragTo(evt);
+});
+svg.addEventListener("pointermove", evt => { if (dragging) dragTo(evt); });
+svg.addEventListener("pointerup", () => { dragging = false; });
+
+function dragTo(evt) {
+  const L = layout();
+  const p = svgPoint(evt);
+  const along = state.split === "cols" ? (p.x - L.x0) : (p.y - L.y0);
+  const k = Math.max(1, Math.min(splitLimit() - 1, Math.round(along / L.pitch)));
+  if (k !== state.at) {
+    state.at = k;
+    drawAll();
+    updateReadout();
+  }
+}
+
+
+/* =====================================================================
+   7b. DIVIDE — grouping and sharing
+   =====================================================================
+   Both tabs place the same squares one at a time; only the ORDER differs.
+     Grouping (28 ÷ 7, groups of 7): square i goes to
+         row  = i ÷ 7 (whole part),   column = i % 7        → fills row by row
+     Sharing (28 ÷ 7, into 7 groups): square i goes to
+         row  = i % 7,   column = i ÷ 7 (whole part)        → deals column by column
+   ("%" is the remainder after dividing, so i % 7 counts 0,1,2...6,0,1...)
+   The remainder r: in grouping it is an incomplete last row; in sharing
+   it is a pile set aside, because it can't go round everyone.          */
+
+function isDivide() {
+  return state.mode === "group" || state.mode === "share";
+}
+
+// The rectangle the squares end up making (the remainder not included,
+// except grouping's incomplete row, which is an extra row)
+function divideShape(D) {
+  if (state.mode === "group") return { rows: D.q + (D.r > 0 ? 1 : 0), cols: D.d };
+  return { rows: D.d, cols: D.q };
+}
+
+// Read the two boxes and check them. Returns the numbers, or null after
+// explaining in red what is wrong.
+function readDivision() {
+  const total = Number(document.getElementById("totalInput").value);
+  const d = Number(document.getElementById("divisorInput").value);
+  if (!Number.isInteger(total) || !Number.isInteger(d) || total < 0 || d < 0) {
+    warn("Use whole numbers (0, 1, 2, ...).");
+    return null;
+  }
+  if (d === 0) {
+    warn(state.mode === "group"
+      ? `Groups of 0 never use up any squares: ${total} ÷ 0 has no answer.`
+      : `Sharing into 0 groups: there is nobody to share with. ${total} ÷ 0 has no answer.`);
+    return null;
+  }
+  if (d > MAX) {
+    warn(`Use a number up to ${MAX} after ÷, so it fits the grid.`);
+    return null;
+  }
+  const q = Math.floor(total / d), r = total % d;
+  if (q > MAX || (state.mode === "group" && q + (r > 0 ? 1 : 0) > MAX)) {
+    warn(`${total} ÷ ${d} needs more than ${MAX} ${state.mode === "group" ? "groups" : "in each group"}: try a smaller number.`);
+    return null;
+  }
+  return { total: total, d: d, q: q, r: r, placed: 0, done: false };
+}
+
+// Draw the divide picture: the squares placed so far, and the labels
+function drawDivide() {
+  svg.innerHTML = "";
+  turning = svgEl("g", {}, svg);
+  labels  = svgEl("g", {}, svg);
+  const D = state.div;
+  if (!D) { layoutFor(1, 1); return; }
+
+  const shape = divideShape(D);
+  const L = layoutFor(shape.rows, shape.cols);
+  const full = D.q * D.d;                 // squares in complete groups
+
+  // where square i goes, and whether it is part of the remainder
+  for (let i = 0; i < D.placed; i++) {
+    let r, c, rem = i >= full;
+    let x, y;
+    if (state.mode === "group") {
+      r = Math.floor(i / D.d); c = i % D.d;               // row by row
+      x = L.x0 + c * L.pitch; y = L.y0 + r * L.pitch;
+    } else if (!rem) {
+      r = i % D.d; c = Math.floor(i / D.d);               // dealt column by column
+      x = L.x0 + c * L.pitch; y = L.y0 + r * L.pitch;
+    } else {
+      // sharing's left-over pile: a column of its own, to the right
+      x = L.x0 + L.gridW + 60; y = L.y0 + (i - full) * L.pitch;
+    }
+    svgEl("rect", { x: x + GAP / 2, y: y + GAP / 2, width: L.size, height: L.size, rx: 4,
+                    class: "cell " + (rem ? "rem" : "p0") }, turning);
+  }
+
+  // ---- labels: what is known, and "?" for what is being found ----
+  const fullRows = D.q;
+  if (state.mode === "group") {
+    // top: the size of each group is known
+    topBracket(L.x0, L.x0 + L.gridW, L.y0 - 22, `${D.d} in each group`, "");
+    // left: how many groups is the question
+    if (fullRows > 0) {
+      leftBracket(L.y0, L.y0 + fullRows * L.pitch, L.x0 - 22,
+                  D.done ? `${fullRows} group${fullRows === 1 ? "" : "s"}` : "? groups", "");
+    }
+    // the incomplete row
+    if (D.done && D.r > 0) {
+      svgText(L.x0 + D.r * L.pitch + 14, L.y0 + fullRows * L.pitch + L.pitch / 2 + 8,
+              `${D.r} left over: not a full group`, "size-label start p1", labels);
+    }
+  } else {
+    // left: the number of groups is known
+    leftBracket(L.y0, L.y0 + Math.max(D.d, 1) * L.pitch, L.x0 - 22, `${D.d} groups`, "");
+    // top: how many in each group is the question
+    if (D.q > 0) {
+      topBracket(L.x0, L.x0 + L.gridW, L.y0 - 22, D.done ? `${D.q} in each group` : "? in each group", "");
+    }
+    // the left-over pile
+    if (D.r > 0 && D.placed > full) {
+      svgText(L.x0 + L.gridW + 60 + L.size / 2, L.y0 - 14, "left over", "size-label p1", labels);
+    }
+  }
+}
+
+// The button: place the squares one at a time, then show the answer
+async function runDivide() {
+  if (state.busy) return;
+  const D = readDivision();
+  if (!D) return;
+  state.div = D;
+  updatePhraseLine();
+  if (D.total === 0) {
+    drawDivide();
+    showReadout(`0 ÷ ${D.d} = 0`, "There are no squares to place.");
+    say("");
+    return;
+  }
+  setBusy(true);
+  say("");
+  // about 4 seconds in all; never slower than 0.18 s or faster than 0.06 s a square
+  const each = Math.max(60, Math.min(180, 4000 / D.total));
+  for (let k = 1; k <= D.total; k++) {
+    D.placed = k;
+    drawDivide();
+    showReadout(`Squares placed: ${k} of ${D.total}`, "");
+    // sharing: say why the last few go to the side
+    if (state.mode === "share" && k === D.q * D.d + 1) {
+      say(`Only ${D.r} left: not enough to give every group one more, so they go to the side.`);
+    }
+    await wait(each);
+  }
+  D.done = true;
+  drawDivide();
+  setBusy(false);
+  showDivideResult();
+}
+
+// The answer and the fact family
+//   28 ÷ 7 = 4        4 × 7 = 28 · 28 ÷ 7 = 4 · 28 ÷ 4 = 7
+//   30 ÷ 7 = 4, remainder 2      4 × 7 + 2 = 30
+function showDivideResult() {
+  const { total, d, q, r } = state.div;
+  if (r === 0) {
+    showReadout(`${total} ÷ ${d} = ${q}`,
+                `${q} × ${d} = ${total}  ·  ${total} ÷ ${d} = ${q}  ·  ${total} ÷ ${q} = ${d}`);
+    say(state.mode === "share" ? `Dealt one at a time, like cards: every group gets the same, ${q}.` : "");
+  } else {
+    showReadout(`${total} ÷ ${d} = ${q}, remainder ${r}`,
+                state.mode === "group" ? `${q} × ${d} + ${r} = ${total}` : `${d} × ${q} + ${r} = ${total}`);
+    say("");
+  }
+}
+
+// The question under the boxes, in words, kept up to date as you type
+//   grouping: "How many groups of 7 can you make from 28 squares?"
+//   sharing:  "Share 28 squares equally into 7 groups. How many in each group?"
+function updatePhraseLine() {
+  updateStories();
+  if (!isDivide()) { showPhrases(); return; }
+  const t = document.getElementById("totalInput").value || "?";
+  const d = document.getElementById("divisorInput").value || "?";
+  phrasesEl.textContent = state.mode === "group"
+    ? `How many groups of ${d} can you make from ${t} squares?`
+    : `Share ${t} squares equally into ${d} groups. How many in each group?`;
+}
+
+// Clear: back to an empty picture, ready to start
+function clearDivide() {
+  if (state.busy) return;
+  state.div = null;
+  drawDivide();
+  showReadout("", "");
+  updatePhraseLine();
+  say(state.mode === "group" ? "Press Fill row by row to start." : "Press Deal to start.");
+}
+
+
+/* =====================================================================
+   7c. STORIES — word problems with the numbers in the boxes
+   =====================================================================
+   Each tab has three everyday stories (laddoos, rupees, teams). They use
+   whatever numbers are typed in, so the class sees the same sum "dressed"
+   in different stories. They are only for divisions that come out exact:
+   the point is the two ways of asking, not remainder problems.        */
+
+// "1 plate", "3 plates"
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function updateStories() {
+  const panel = document.getElementById("storiesPanel");
+  const list = document.getElementById("storyList");
+  // Split has no stories: hide the panel there
+  panel.classList.toggle("hidden", state.mode === "split");
+  let stories = [];
+
+  if (state.mode === "groups") {
+    // the multiplication: r groups of c
+    const r = state.rows, c = state.cols;
+    if (r === 0 || c === 0) {
+      // no stories for 0 groups or empty groups
+    } else {
+      stories = [
+        `${plural(r, "plate", "plates")} with ${plural(c, "laddoo", "laddoos")} on each. How many laddoos in all?`,
+        `${plural(r, "child has", "children each have")} ₹${c}. How much money altogether?`,
+        `${plural(r, "team", "teams")} with ${plural(c, "player", "players")} in each team. How many players in all?`
+      ];
+    }
+  } else {
+    const t = Number(document.getElementById("totalInput").value);
+    const d = Number(document.getElementById("divisorInput").value);
+    if (!Number.isInteger(t) || !Number.isInteger(d) || t <= 0 || d <= 0 || t % d !== 0) {
+      // no stories when there is a remainder (or a 0): the panel is hidden
+    } else if (state.mode === "group") {
+      // ? × d = t : how many groups of d?
+      stories = [
+        `${t} laddoos, ${d} in each box. How many boxes?`,
+        `You have ₹${t}, and each pencil costs ₹${d}. How many pencils can you buy?`,
+        `${t} students, ${d} in each team. How many teams?`
+      ];
+    } else {
+      // d × ? = t : d groups, how many in each?
+      stories = [
+        `${t} laddoos shared equally among ${d} friends. How many does each friend get?`,
+        `₹${t} split equally between ${d} children. How much does each child get?`,
+        `${t} students split into ${d} equal teams. How many in each team?`
+      ];
+    }
+  }
+
+  // No stories (a remainder, a 0, or Split): hide the whole panel, no message
+  if (stories.length === 0) {
+    panel.classList.add("hidden");
+    return;
+  }
+
+  // write them in as list items
+  list.textContent = "";
+  stories.forEach(words => {
+    const li = document.createElement("li");
+    li.textContent = words;
+    list.appendChild(li);
+  });
+}
+
+
+/* =====================================================================
+   8. READOUT AND MESSAGES
+   ===================================================================== */
+const readoutMain = document.getElementById("readoutMain");
+const readoutSub  = document.getElementById("readoutSub");
+const messageEl   = document.getElementById("message");
+const phrasesEl   = document.getElementById("phrases");
+
+function showReadout(main, sub) {
+  readoutMain.textContent = main;
+  readoutSub.textContent = sub;
+}
+
+// The two ways of reading the multiplication, always together:
+//   "3 groups of 7   ·   A group of 7 taken 3 times"
+// With a split, the phrase shows the two parts:
+//   column split: "3 groups of 7 = 3 groups of 5 + 3 groups of 2"
+//   row split:    "3 groups of 7 = 2 groups of 7 + 1 group of 7"
+function showPhrases() {
+  const r = state.rows, c = state.cols;
+  let words;
+  if (state.split === "cols") {
+    words = `${groupsWords(r, c)} = ${groupsWords(r, state.at)} + ${groupsWords(r, c - state.at)}`;
+  } else if (state.split === "rows") {
+    words = `${groupsWords(r, c)} = ${groupsWords(state.at, c)} + ${groupsWords(r - state.at, c)}`;
+  } else {
+    words = `${groupsWords(r, c)}   ·   A group of ${c} ${takenWords(r)}`;
+  }
+  phrasesEl.textContent = words;
+}
+
+// Write the main readout with the two parts coloured like the grid.
+// "pieces" is a list of [text, part] pairs; part is 0, 1 or null (plain).
+function showColoured(pieces, sub) {
+  readoutMain.textContent = "";
+  pieces.forEach(([words, part]) => {
+    if (part === null) {
+      readoutMain.append(words);
+    } else {
+      const span = document.createElement("span");
+      span.className = "part" + part;
+      span.textContent = words;
+      readoutMain.append(span);
+    }
+  });
+  readoutSub.textContent = sub;
+}
+
+// The readout for the grid as it is now:
+//   no split:            3 × 7 = total number of squares when a group of 7 is taken 3 times = 21
+//   between columns:     3 × 7 = 3 × 5 + 3 × 2 = 3 × (5 + 2)     "21 = 15 + 6"
+//   between rows:        3 × 7 = 2 × 7 + 1 × 7 = (2 + 1) × 7     "21 = 14 + 7"
+function updateReadout() {
+  updateStories();
+  const r = state.rows, c = state.cols, total = r * c;
+
+  if (r === 0 || c === 0) {
+    showReadout(`${r} × ${c} = 0`,
+                r === 0 ? "The group is taken 0 times: there is nothing at all."
+                        : "Each group is empty: there is nothing at all.");
+    showPhrases();
+    return;
+  }
+
+  if (state.split === "cols") {
+    const a = state.at, b = c - a;
+    // 7 × 8 = 7 × 4 + 7 × 4 = 7 × (4 + 4)
+    showColoured([[`${r} × ${c} = `, null], [`${r} × ${a}`, 0], [" + ", null], [`${r} × ${b}`, 1],
+                  [` = ${r} × (`, null], [`${a}`, 0], [" + ", null], [`${b}`, 1], [")", null]],
+                 `${total} = ${r * a} + ${r * b}`);
+    showPhrases();
+  } else if (state.split === "rows") {
+    const a = state.at, b = r - a;
+    // 7 × 8 = 3 × 8 + 4 × 8 = (3 + 4) × 8
+    showColoured([[`${r} × ${c} = `, null], [`${a} × ${c}`, 0], [" + ", null], [`${b} × ${c}`, 1],
+                  [" = (", null], [`${a}`, 0], [" + ", null], [`${b}`, 1], [`) × ${c}`, null]],
+                 `${total} = ${a * c} + ${b * c}`);
+    showPhrases();
+  } else {
+    // e.g. "3 × 6 = total number of squares when a group of 6 is taken 3 times = 18"
+    showReadout(`${r} × ${c} = total number of squares when a group of ${c} is ${takenWords(r)} = ${total}`,
+                r === 1 ? `A group of ${c} taken once is just ${c}.` : "");
+    showPhrases();
+  }
+}
+
+function say(words) {
+  messageEl.textContent = words;
+  messageEl.classList.remove("warn");
+}
+function warn(words) {
+  messageEl.textContent = words;
+  messageEl.classList.add("warn");
+}
+
+// While something animates, switch everything off so a second click
+// can't start another animation half-way through.
+function setBusy(isBusy) {
+  state.busy = isBusy;
+  document.querySelectorAll("button, input").forEach(el => { el.disabled = isBusy; });
+}
+
+
+/* =====================================================================
+   9. WIRING AND START-UP
+   ===================================================================== */
+
+// Put the state's numbers into the two boxes
+function syncInputs() {
+  document.getElementById("rowsInput").value = state.rows;
+  document.getElementById("colsInput").value = state.cols;
+}
+
+// Change the number of rows or columns (from a box or a − / + button).
+// The split line is kept inside the grid; if a side gets too small to
+// split, the split is switched off.
+function setSize(rows, cols) {
+  if (state.busy) return;
+  state.rows = Math.max(0, Math.min(MAX, rows));
+  state.cols = Math.max(0, Math.min(MAX, cols));
+  if (state.split !== "none") {
+    const total = splitLimit();
+    if (total < 2) state.split = "none";
+    else state.at = Math.max(1, Math.min(total - 1, state.at));
+  }
+  syncInputs();
+  activateSplitTab();
+  drawAll();
+  updateReadout();
+  say("");
+}
+
+// Read a box: a whole number, or keep the old value if it isn't one
+function readBox(id, old) {
+  const v = Number(document.getElementById(id).value);
+  return Number.isInteger(v) ? v : old;
+}
+
+const onClick = (id, fn) => document.getElementById(id).addEventListener("click", fn);
+
+onClick("rowsMinus", () => setSize(state.rows - 1, state.cols));
+onClick("rowsPlus",  () => setSize(state.rows + 1, state.cols));
+onClick("colsMinus", () => setSize(state.rows, state.cols - 1));
+onClick("colsPlus",  () => setSize(state.rows, state.cols + 1));
+// typing in a box: "change" fires when you press Enter or leave the box
+document.getElementById("rowsInput").addEventListener("change", () =>
+  setSize(readBox("rowsInput", state.rows), state.cols));
+document.getElementById("colsInput").addEventListener("change", () =>
+  setSize(state.rows, readBox("colsInput", state.cols)));
+
+onClick("turnBtn", turnGrid);
+onClick("addRowsBtn", addRowByRow);
+onClick("splitBack", () => moveSplit(-1));
+onClick("splitFwd",  () => moveSplit(+1));
+document.querySelectorAll(".split-tabs .bbl-tab").forEach(tab =>
+  tab.addEventListener("click", () => setSplit(tab.dataset.split)));
+
+// The two modes. Equal groups: no split line. Split: a line between
+// columns (or between rows, if a row is too short to split).
+document.querySelectorAll(".mode-tabs .bbl-tab").forEach(tab =>
+  tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+
+function setMode(mode) {
+  if (state.busy) return;
+  state.mode = mode;
+  const divide = (mode === "group" || mode === "share");
+  document.querySelectorAll(".mode-tabs .bbl-tab").forEach(t =>
+    t.classList.toggle("active", t.dataset.mode === mode));
+  document.querySelectorAll(".groups-only").forEach(el => el.classList.toggle("hidden", mode !== "groups"));
+  document.querySelectorAll(".split-only").forEach(el => el.classList.toggle("hidden", mode !== "split"));
+  document.querySelectorAll(".mul-only").forEach(el => el.classList.toggle("hidden", divide));
+  document.querySelectorAll(".div-only").forEach(el => el.classList.toggle("hidden", !divide));
+
+  if (divide) {
+    // the button says what will happen: fill rows, or deal like cards
+    document.getElementById("divideBtn").textContent = mode === "group" ? "Fill row by row" : "Deal";
+    clearDivide();
+    return;
+  }
+  state.div = null;
+  if (mode === "groups") {
+    setSplit("none");
+    say("Change the numbers, add row by row, or turn the grid.");
+    drawAll();
+    updateReadout();
+  } else if (state.cols >= 2) {
+    setSplit("cols");
+  } else if (state.rows >= 2) {
+    setSplit("rows");
+  } else {
+    warn("To split, the grid needs at least 2 rows or 2 squares in each row.");
+  }
+}
+
+// Divide buttons; Enter in either box starts it; the question follows the typing
+onClick("divideBtn", runDivide);
+onClick("divClearBtn", clearDivide);
+["totalInput", "divisorInput"].forEach(id => {
+  const box = document.getElementById(id);
+  box.addEventListener("input", () => { if (!state.busy) { state.div = null; drawDivide(); showReadout("", ""); } updatePhraseLine(); });
+  box.addEventListener("keydown", e => { if (e.key === "Enter") runDivide(); });
+});
+
+// Start-up: 3 rows of 7
+drawAll();
+updateReadout();
+say("Change the numbers, add row by row, or turn the grid.");
+</script>
+</body>
+</html>
