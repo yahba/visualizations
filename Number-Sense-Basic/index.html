@@ -11,6 +11,7 @@
 
   It only works if the tool files sit in the SAME folder as this file,
   with exactly these names (names are case-sensitive on a website):
+      counting-box.html
       exchange-machine.html      chitti-calculator.html
       number-line-zoom.html      compare-numbers.html
       rounding-neighbours.html   base-machine.html
@@ -54,14 +55,16 @@
        COLOUR AND FONT SETTINGS  <- the easiest place to change the look
        The same colour names as the Exchange Machine.
        ------------------------------------------------------------------ */
+    /* Same warm-paper palette as Number Line Zoom and Compare Numbers (warm paper,
+       teal buttons, marigold counters, red warnings), so all the tools look like one family. */
     :root {
-      --bg:        #F3F5F9;  /* page background */
+      --bg:        #fbf8f1;  /* page background */
       --surface:   #FFFFFF;  /* the white cards */
-      --ink:       #16202D;  /* main text */
-      --muted:     #566275;  /* softer grey text */
-      --line:      #C6D0DE;  /* card borders */
-      --accent:    #2B4A9E;  /* blue: the numbers, the hover outline */
-      --chip:      #F2A41A;  /* marigold, the counter colour from the Exchange Machine */
+      --ink:       #1f2a37;  /* main text */
+      --muted:     #6b7280;  /* softer grey text */
+      --line:      #cbd5e1;  /* card borders */
+      --accent:    #2a9d8f;  /* teal: the numbers, the hover outline */
+      --chip:      #e8a317;  /* marigold, the counter colour from the Exchange Machine */
 
       --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
       --body:    "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -72,14 +75,14 @@
        when a dark theme is chosen explicitly. */
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg:#10141B; --surface:#1A2029; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-        --accent:#93ABF2; --chip:#F5B33C;
+        --bg:#12161c; --surface:#1b2129; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+        --accent:#4cc9b8; --chip:#f4b740;
         color-scheme: dark;
       }
     }
     :root[data-theme="dark"] {
-      --bg:#10141B; --surface:#1A2029; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-      --accent:#93ABF2; --chip:#F5B33C;
+      --bg:#12161c; --surface:#1b2129; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+      --accent:#4cc9b8; --chip:#f4b740;
       color-scheme: dark;
     }
 
@@ -129,7 +132,7 @@
       padding: 14px 18px; color: inherit; text-decoration: none;
       transition: border-color .15s, transform .15s;
     }
-    /* Hovering with a mouse, or reaching the card with the Tab key, outlines it in blue. */
+    /* Hovering with a mouse, or reaching the card with the Tab key, outlines it in teal. */
     .tools a:hover, .tools a:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
 
     /* The big number. ::before adds content in front of the card's own content;
@@ -169,6 +172,12 @@
       <!-- THE TOOLS, IN TEACHING ORDER.
            Each <li> is one card. href="..." is the file it opens. -->
       <ol class="tools">
+        <li>
+          <a href="counting-box.html">
+            <span class="name">Counting Box</span>
+            <span class="what">Add candies one by one until the digits run out. Why we bundle, why ten is written 10, and the same story on a planet with only five digits.</span>
+          </a>
+        </li>
         <li>
           <a href="exchange-machine.html">
             <span class="name">Place Value Exchange Machine</span>

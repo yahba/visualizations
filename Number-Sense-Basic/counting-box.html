@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Counting Box</title>
+
+<!--
+  COUNTING BOX  (Math Explorer Club · Number Sense: Whole Numbers)
+  ----------------------------------------------------------------
+  The opening tool for the first class. The story it supports:
+
+    0. The empty tray shows 0: "an empty box means 0 candies".
+    1. Add candies one at a time.
+    2. One digit slot under the tray records the count: 0, 1, 2 ... 9.
+    3. At the 10th candy the slot shows "?" - we have run out of symbols.
+    4. Press "Bundle": the ten candies lock into a ROD (a bundle of ten),
+       and a NEW tray appears on the left to hold rods.
+       The record now reads 1 | 0  -> "1 bundle, 0 loose".
+    5. Same rule one level up: ten rods lock into a FLAT
+       (a bundle of bundles) in a third tray.
+    6. At ten flats we stop: "this is getting heavy" - the hand-off
+       to money and the Exchange Machine.
+
+  Design choices (deliberate):
+    - Trays appear only when they are needed. The system grows itself.
+    - Bundles are shown as rods/flats you can still count (10 cells,
+      100 cells), NOT as single dots. The single "dot whose place
+      tells its value" is the Exchange Machine's job, later.
+    - No numerals on rods/flats unless "Show labels" is ticked
+      (the class should earn the notation "10" first).
+    - Prompts are on by default (first one is about zero); untick to
+      ask the questions yourself.
+    - Bundling is a button press, never automatic: the class
+      decides to make the move.
+
+  TWO TABS: "Base 10" (our numbers) and "Base 5" (a planet whose people
+  know only five digits, 0-4). Both run the same story with the same
+  prompts; only the bundle size and a few words change. Everything that
+  depends on the bundle size reads the variable BASE.
+
+  NOTE ON STYLE: this file has its own small style block. If you want
+  it to match the other club tools, paste the shared style block over
+  the ":root" variables / button styles below.
+-->
+
+<style>
+  /* ---------- Colours and sizes in one place ---------- */
+  :root {
+    --bg: #fbfaf7;          /* page background */
+    --ink: #222;            /* main text colour */
+    --muted: #777;          /* secondary text */
+    --tray: #efece4;        /* tray fill */
+    --tray-edge: #c9c3b4;   /* tray border */
+    --wrapper: #ffffff;     /* outline around each candy */
+    --rod: #2f6db5;         /* bundle of ten */
+    --flat: #2e8b57;        /* bundle of bundles */
+    --question: #e07a10;    /* the "?" in a full slot */
+    --btn: #2f6db5;         /* button colour */
+  }
+
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  h1 {
+    font-size: 28px;
+    margin: 4px 0 12px;
+    font-weight: 600;
+  }
+
+  /* The drawing area scales to the window width (good for projectors). */
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* ---------- Tabs: Base 10 / Base 5 ---------- */
+  /* The title row: heading and tabs side by side, lined up in the middle. */
+  .titlebar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;        /* on a narrow screen the tabs drop below */
+    gap: 24px;
+    margin-bottom: 6px;
+  }
+  .titlebar h1 {
+    margin: 4px 0;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .tabs button {
+    font-size: 18px;
+    padding: 6px 16px;
+    background: #fff;
+    color: var(--ink);
+    border: 2px solid #ccc;
+  }
+  .tabs button.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  /* ---------- Main buttons ---------- */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 10px 0;
+  }
+
+  button {
+    font-size: 22px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 10px;
+    background: var(--btn);
+    color: white;
+    cursor: pointer;
+  }
+  button:disabled {
+    background: #bbb;
+    cursor: default;
+  }
+  button.secondary {
+    background: #fff;
+    color: var(--ink);
+    border: 2px solid #ccc;
+  }
+  /* The Bundle button pulses gently when a tray is full. */
+  button.ready {
+    background: var(--question);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.06); }
+  }
+
+  /* ---------- Teacher options (small, out of the way) ---------- */
+  .teacher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: center;
+    font-size: 16px;
+    color: var(--muted);
+    border-top: 1px solid #e3e0d8;
+    padding-top: 10px;
+    margin-top: 6px;
+  }
+  .teacher input[type="number"] {
+    width: 80px;
+    font-size: 16px;
+    padding: 4px;
+  }
+  .teacher button {
+    font-size: 16px;
+    padding: 5px 12px;
+  }
+
+  /* Prompt line (only shown when "Show prompts" is ticked). */
+  #prompt {
+    min-height: 34px;
+    cursor: default;
+    font-size: 24px;
+    color: var(--question);
+    margin: 6px 0;
+  }
+
+  /* A KEY MESSAGE (a conclusion to remember, not a question) is shown
+     in a green box, so it looks different from the orange questions. */
+  #prompt.key {
+    color: #1d5e3a;
+    background: #e3f4ea;
+    border: 2px solid #2e8b57;
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+
+  /* Small "click for more" hint at the end of a two-step prompt. */
+  #prompt .more {
+    font-size: 16px;
+    color: var(--muted);
+    margin-left: 10px;
+    cursor: pointer;
+  }
+
+  /* Tally panel: the "one symbol repeated" way of writing a count. */
+  #tally {
+    font-family: monospace;
+    font-size: 26px;
+    letter-spacing: 3px;
+    line-height: 1.3;
+    word-break: break-all;
+    color: var(--muted);
+    border: 1px dashed #ccc;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    display: none;          /* hidden until "Show tally" is ticked */
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <!-- Title and tabs share one row: title on the left, tabs beside it. -->
+  <div class="titlebar">
+    <h1>Counting Box</h1>
+
+    <!-- Which number system we are counting in. -->
+    <div class="tabs">
+      <button id="tab10" class="active">Base 10</button>
+      <button id="tab5">Base 5 (a planet with five digits)</button>
+    </div>
+  </div>
+
+  <!--
+    The whole picture is one SVG. Three layers, drawn in this order:
+      trayLayer : the trays, their headings and digit slots
+      itemLayer : candies, rods and flats at rest
+      animLayer : temporary shapes used only while an animation runs
+  -->
+  <svg id="board" viewBox="0 0 950 410">
+    <g id="trayLayer"></g>
+    <g id="itemLayer"></g>
+    <g id="animLayer"></g>
+  </svg>
+
+  <div id="prompt"></div>
+
+  <div class="controls">
+    <button id="btnAdd">+1</button>
+    <button id="btnBundle">Bundle</button>
+    <button id="btnBack" class="secondary">Back</button>
+    <button id="btnReset" class="secondary">Reset</button>
+  </div>
+
+  <div id="tally"></div>
+
+  <div class="teacher">
+    <label>Jump to
+      <input type="number" id="jumpInput" min="0" max="999" value="95">
+    </label>
+    <button id="btnJump" class="secondary">Go</button>
+    <label><input type="checkbox" id="chkLabels"> Show labels</label>
+    <label><input type="checkbox" id="chkTally"> Show tally</label>
+    <label><input type="checkbox" id="chkPrompts" checked> Show prompts</label>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   1. STATE
+   ---------------------------------------------------------------------
+   BASE      = the bundle size: 10 on the "Base 10" tab, 5 on "Base 5".
+
+   counts[0] = loose candies (ones)
+   counts[1] = rods          (bundles of BASE)
+   counts[2] = flats         (bundles of bundles)
+   Each count normally stays 0..BASE-1. It can briefly be BASE - that is
+   the "?" moment, waiting for the class to press Bundle.
+
+   places = how many trays are visible (1, 2 or 3).
+   Trays appear when first needed and stay after that.
+   ===================================================================== */
+let BASE = 10;
+
+let state = { counts: [0, 0, 0], places: 1 };
+
+// A stack of earlier states, so "Back" can undo any action.
+let history = [];
+
+// True while an animation is running (all buttons are locked then).
+let busy = false;
+
+// Remembers the last thing that happened, for the prompt line.
+let lastEvent = "start";
+
+// Which step of a multi-step prompt is showing (see promptSteps()).
+let promptStep = 0;
+
+/* =====================================================================
+   2. LAYOUT NUMBERS (all in SVG units, viewBox is 950 x 410)
+   ===================================================================== */
+const TRAY_X = [640, 330, 20];  // left edge of tray 0 (ones), 1 (tens), 2 (hundreds)
+const TRAY_Y = 50;              // top edge of every tray
+const TRAY_W = 290;
+const TRAY_H = 230;
+const CELL   = 16;              // size of one small square in a rod/flat
+
+// Tray headings: plain words by default, place names when labels are on.
+const WORDS  = ["loose", "bundles", "bundles of bundles"];
+
+/* Everything that is WORDED differently in the two bases, in one place.
+   The prompts (section 5) are one template that pulls words from here.
+     n, N      : the bundle size as a word ("ten" / "Ten")
+     digits    : the digits available ("0-9")
+     rodLabel, flatLabel : what "Show labels" writes on a rod / flat
+                 (in OUR everyday numbers, so the class can check)
+     places    : tray names when labels are on                       */
+const BASE_WORDS = {
+  10: { n: "ten",  N: "Ten",  digits: "0\u20139", rodLabel: "10", flatLabel: "100",
+        places: ["Ones", "Tens", "Hundreds"] },
+  5:  { n: "five", N: "Five", digits: "0\u20134", rodLabel: "5",  flatLabel: "25",
+        places: ["Ones", "Fives", "Twenty-fives"] }
+};
+const W = () => BASE_WORDS[BASE];   // the words for the current tab
+
+/* Where the i-th item sits inside its tray, at rest. */
+function candyPos(i) {
+  // rows of 5 candies: two rows for base 10, one row for base 5,
+  // kept in the middle of the tray either way
+  const rows = Math.ceil(BASE / 5);
+  return {
+    x: TRAY_X[0] + 45 + (i % 5) * 50,
+    y: TRAY_Y + 115 - (rows - 1) * 30 + Math.floor(i / 5) * 60
+  };
+}
+
+// Rods are BASE cells tall. This is the y where a rod's top sits,
+// chosen so a short base-5 rod is centred in the tray like a long one.
+function rodTop() {
+  return TRAY_Y + 55 + (10 - BASE) * CELL / 2;
+}
+function rodPos(j) {
+  // rods stand side by side, the whole row centred in the tray
+  const rowWidth = (BASE - 1) * 24 + CELL;
+  return { x: TRAY_X[1] + (TRAY_W - rowWidth) / 2 + j * 24, y: rodTop() };
+}
+
+// A flat at rest is shrunk to 60 x 60, whatever its full size.
+function flatScale() {
+  return 60 / (BASE * CELL);
+}
+function flatPos(k) {
+  // flats in a 4-column grid, drawn small (see flatScale)
+  return {
+    x: TRAY_X[2] + 16 + (k % 4) * 66,
+    y: TRAY_Y + 12 + Math.floor(k / 4) * 70
+  };
+}
+
+/* =====================================================================
+   3. SMALL SVG HELPERS
+   ===================================================================== */
+const NS = "http://www.w3.org/2000/svg";
+
+// Make an SVG element, set its attributes, and add it to a parent.
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// Read a CSS colour variable, e.g. css("--rod").
+function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+const showLabels = () => document.getElementById("chkLabels").checked;
+
+/* A CANDY: a round sweet with a twisted wrapper on each side,
+   drawn around its own centre (0,0) so we can move and shrink it
+   with one transform: translate(x,y) scale(s).
+   Candies come in a few cheerful colours, picked by their position i. */
+// Candies sit in the tray at this size (1 = full size, 46 units wide).
+const CANDY_SCALE = 0.8;
+
+const CANDY_COLOURS = ["#e63946", "#f4a261", "#9b5de5", "#2a9d8f", "#ff70a6"];
+
+function makeCandy(x, y, scale, i, parent) {
+  const colour = CANDY_COLOURS[i % CANDY_COLOURS.length];
+  const g = el("g", { transform: `translate(${x},${y}) scale(${scale})` }, parent);
+  // left and right wrapper twists (two small triangles)
+  el("polygon", { points: "-11,0 -23,-9 -23,9", fill: colour,
+                  stroke: css("--wrapper"), "stroke-width": 1.5 }, g);
+  el("polygon", { points: "11,0 23,-9 23,9", fill: colour,
+                  stroke: css("--wrapper"), "stroke-width": 1.5 }, g);
+  // the round sweet in the middle
+  el("circle", { cx: 0, cy: 0, r: 13, fill: colour,
+                 stroke: css("--wrapper"), "stroke-width": 1.5 }, g);
+  // a small white shine, so it looks like a sweet and not a dot
+  el("circle", { cx: -4, cy: -4, r: 3.5, fill: "white", opacity: 0.7 }, g);
+  return g;
+}
+
+/* A ROD: a column of BASE small squares (16 wide), as one group.
+   It is drawn as one filled rectangle plus white dividing lines -
+   it looks like BASE cells but stays light for the browser. */
+function makeRod(x, y, parent) {
+  const g = el("g", { transform: `translate(${x},${y})` }, parent);
+  el("rect", { x: 0, y: 0, width: CELL, height: CELL * BASE,
+               fill: css("--rod"), rx: 2 }, g);
+  for (let c = 1; c < BASE; c++) {
+    el("line", { x1: 0, y1: c * CELL, x2: CELL, y2: c * CELL,
+                 stroke: "white", "stroke-width": 1 }, g);
+  }
+  if (showLabels()) {
+    // the rod's value ("10" or "5") written sideways along it
+    const t = el("text", { x: 0, y: 0, fill: "white", "font-size": 12,
+                           "font-weight": "bold", "text-anchor": "middle",
+                           transform: `translate(${CELL / 2 + 3.5},${CELL * BASE / 2}) rotate(-90)` }, g);
+    t.textContent = W().rodLabel;
+  }
+  return g;
+}
+
+/* A FLAT: BASE x BASE small squares, as one group.
+   "scale" lets us draw it full size (while forming) or small (at rest). */
+function makeFlat(x, y, scale, parent) {
+  const side = CELL * BASE;   // full width and height of the flat
+  const g = el("g", { transform: `translate(${x},${y}) scale(${scale})` }, parent);
+  el("rect", { x: 0, y: 0, width: side, height: side,
+               fill: css("--flat"), rx: 3 }, g);
+  for (let c = 1; c < BASE; c++) {
+    el("line", { x1: c * CELL, y1: 0, x2: c * CELL, y2: side,
+                 stroke: "white", "stroke-width": 1 }, g);
+    el("line", { x1: 0, y1: c * CELL, x2: side, y2: c * CELL,
+                 stroke: "white", "stroke-width": 1 }, g);
+  }
+  if (showLabels()) {
+    // font size grows with the flat, so it looks the same once shrunk
+    const t = el("text", { x: side / 2, y: side / 2 + side * 0.09, fill: "white",
+                           "font-size": side * 0.28, "font-weight": "bold",
+                           "text-anchor": "middle" }, g);
+    t.textContent = W().flatLabel;
+  }
+  return g;
+}
+
+/* =====================================================================
+   4. DRAWING EVERYTHING AT REST
+   render() wipes the picture and redraws it from "state".
+   It is called after every action and after every animation finishes.
+   ===================================================================== */
+function render() {
+  const trayLayer = document.getElementById("trayLayer");
+  const itemLayer = document.getElementById("itemLayer");
+  const animLayer = document.getElementById("animLayer");
+  trayLayer.innerHTML = "";
+  itemLayer.innerHTML = "";
+  animLayer.innerHTML = "";
+
+  // --- Trays, headings and digit slots ---
+  for (let p = 0; p < state.places; p++) {
+    const g = el("g", { id: "tray-" + p }, trayLayer);
+    const x = TRAY_X[p];
+
+    // heading above the tray
+    const head = el("text", { x: x + TRAY_W / 2, y: TRAY_Y - 14,
+                              "text-anchor": "middle", "font-size": 22,
+                              fill: css("--muted") }, g);
+    head.textContent = showLabels() ? W().places[p] : WORDS[p];
+
+    // the tray itself
+    el("rect", { x: x, y: TRAY_Y, width: TRAY_W, height: TRAY_H, rx: 16,
+                 fill: css("--tray"), stroke: css("--tray-edge"),
+                 "stroke-width": 2 }, g);
+
+    // the digit slot: holds exactly ONE symbol
+    el("rect", { x: x + TRAY_W / 2 - 42, y: TRAY_Y + TRAY_H + 15,
+                 width: 84, height: 96, rx: 10, fill: "white",
+                 stroke: "#999", "stroke-width": 2 }, g);
+
+    // what goes in the slot: the count, or "?" when the tray holds BASE
+    // (there is no single digit for it)
+    const n = state.counts[p];
+    const digit = el("text", { x: x + TRAY_W / 2, y: TRAY_Y + TRAY_H + 88,
+                               "text-anchor": "middle", "font-size": 68,
+                               "font-weight": "bold",
+                               fill: n === BASE ? css("--question") : css("--ink") }, g);
+    digit.textContent = n === BASE ? "?" : String(n);
+  }
+
+  // --- Items resting in the trays ---
+  // Each item gets an id (candy-3, rod-7, flat-2) so animations can find it.
+  for (let i = 0; i < state.counts[0]; i++) {
+    const p = candyPos(i);
+    makeCandy(p.x, p.y, CANDY_SCALE, i, itemLayer).id = "candy-" + i;
+  }
+  for (let j = 0; j < state.counts[1]; j++) {
+    const p = rodPos(j);
+    makeRod(p.x, p.y, itemLayer).id = "rod-" + j;
+  }
+  for (let k = 0; k < state.counts[2]; k++) {
+    const p = flatPos(k);
+    makeFlat(p.x, p.y, flatScale(), itemLayer).id = "flat-" + k;
+  }
+
+  updateControls();
+  updateTally();
+  updatePrompt();
+}
+
+/* =====================================================================
+   5. BUTTONS, TALLY AND PROMPT
+   ===================================================================== */
+
+// Which tray is full (holds BASE)? Returns 0, 1, 2 or -1 for none.
+// If more than one is full, the lowest one is bundled first.
+function fullTray() {
+  return state.counts.findIndex(n => n === BASE);
+}
+
+// How many candies in all (in our everyday numbers).
+function total() {
+  return state.counts[0] + BASE * state.counts[1] + BASE * BASE * state.counts[2];
+}
+
+function updateControls() {
+  const full = fullTray();
+  // +1 is allowed only when no tray is waiting to be bundled.
+  document.getElementById("btnAdd").disabled = busy || full !== -1;
+
+  // Bundle is allowed only when a tray is full.
+  const b = document.getElementById("btnBundle");
+  b.disabled = busy || full === -1;
+  b.classList.toggle("ready", !busy && full !== -1);
+
+  document.getElementById("btnBack").disabled  = busy || history.length === 0;
+  document.getElementById("btnReset").disabled = busy;
+  document.getElementById("btnJump").disabled  = busy;
+}
+
+// The tally shows the same count as one stroke per candy -
+// "one symbol, repeated": it never runs out, but you can't read it.
+function updateTally() {
+  const box = document.getElementById("tally");
+  box.style.display = document.getElementById("chkTally").checked ? "block" : "none";
+  box.textContent = "|".repeat(total()) || " ";   // non-breaking space if empty
+}
+
+/* ---------------------------------------------------------------------
+   PROMPTS
+   promptSteps() looks at the picture and returns the list of prompts
+   for this moment. Most moments have one prompt; some have two or three,
+   shown one at a time - the teacher clicks the prompt (or presses the
+   right-arrow key) to move to the next one. "promptStep" remembers which
+   one is showing.
+   Prompts are on by default; untick "Show prompts" to ask them yourself.
+   --------------------------------------------------------------------- */
+// A prompt that starts with KEY is a key message: it is shown in the
+// green box (the word KEY itself is not shown).
+const KEY = "KEY:";
+
+function promptSteps() {
+  const c = state.counts;
+  const w = W();        // words for this tab: w.n is "ten" or "five", etc.
+  const B = BASE;
+  const five = (B === 5);
+
+  // At BASE bundles of bundles there is no fourth tray.
+  if (lastEvent === "heavy") {
+    return five
+      ? ["Five bundles of bundles: same rule, one more box to the left. It never stops!"]
+      : ["Ten bundles of bundles = a thousand candies to carry! Is there a smarter way?"];
+  }
+
+  // The opening screen (and after Reset).
+  if (total() === 0) {
+    return five
+      ? ["On this planet people know only five digits: <b>0, 1, 2, 3, 4</b>. " +
+         "Let's count candies their way. The empty box is still 0."]
+      : ["An empty box means 0 candies. 0 stands for none of the things we are counting."];
+  }
+
+  // The very first time the loose tray fills up: the big moment, in three
+  // steps. The bundle size is written as a word on purpose, because the
+  // numeral "10" is what the class is about to earn.
+  if (c[0] === B && total() === B) {
+    return [
+      `${w.N} candies, but the digits ${w.digits} are all used up. ` +
+      `A new symbol for ${w.n}, say \u2605? ` +
+      (five ? "Then six needs another (\u263A), seven another (\u2665)"
+            : "Then 11 needs another (\u263A), 12 another (\u2665)") +
+      "\u2026 where does it end?",
+
+      "We need a <b>systematic way</b> of using a few digits to represent " +
+      "an infinite (very, very large) set of numbers.",
+
+      `How about we bundle the ${w.n} loose candies into one bundle of ${w.n}, and then just ` +
+      "<b>keep track</b> of how many <b>bundles</b> and how many <b>loose</b>, " +
+      `using <b>one digit (${w.digits})</b> for each?`
+    ];
+  }
+
+  // The loose tray fills up again later.
+  if (c[0] === B) {
+    return [`${w.N} loose candies again. What do we do? Of course, <b>Bundle</b>!`];
+  }
+
+  if (c[1] === B) {
+    return [`Now the <b>bundles</b> box has ${w.n}. Same problem, one box up!!`];
+  }
+  if (c[2] === B) {
+    return five
+      ? ["Five bundles of bundles! Same problem again..."]
+      : ["Ten bundles of bundles! Do we really want to keep carrying these?"];
+  }
+
+  // Just after the FIRST bundle of bundles is made (the screen reads 1 | 0 | 0):
+  // a question about the two zeros, then the big message.
+  if (lastEvent === "bundledBundles" && c[2] === 1 && c[1] === 0 && c[0] === 0) {
+    return [
+      "One bundle of bundles, no bundles, nothing loose: <b>1 0 0</b>. " +
+      (five ? "How many candies is that? " : "") +
+      "Two zeros this time. Why do we need both?",
+
+      KEY + `Do you see the pattern? Whenever a box reaches ${w.n}, we bundle and move ` +
+      `one box to the left. This never stops. With just ${w.n} digits, we can now write ` +
+      "<b>any number</b>, however big!"
+    ];
+  }
+
+  // Just after the FIRST bundle is made (the screen reads 1 | 0):
+  // ask first, then explain - including why the 0 must be written.
+  if (lastEvent === "bundledCandies" && c[1] === 1 && c[2] === 0) {
+    const steps = [
+      `Wow! What just happened? ${w.N} candies now read <b>1 0</b>. ` +
+      "What does the 1 mean? And why is there a 0 under the loose box?",
+
+      `The 1 means one bundle of ${w.n}. The 0 means none are left loose, and we must ` +
+      "write it: without the 0 we'd just see 1, which looks like one candy!"
+    ];
+    // Base 5 only: the punchline - "10" is not always ten.
+    if (five) {
+      steps.push(KEY + "So on this planet, <b>10</b> means <b>five</b>! " +
+        "10 always means one bundle and nothing loose. The bundle size decides how many that is.");
+    }
+    return steps;
+  }
+
+  // Every later bundle of candies: point at the pattern.
+  if (lastEvent === "bundledCandies") {
+    return ["Notice: the loose count went back to 0, and the bundles count went up by one."];
+  }
+
+  return [];   // nothing to say right now
+}
+
+function updatePrompt() {
+  const line = document.getElementById("prompt");
+  line.classList.remove("key");   // start plain; set again below if needed
+  if (!document.getElementById("chkPrompts").checked) { line.textContent = ""; return; }
+
+  const steps = promptSteps();
+  if (steps.length === 0) { line.textContent = ""; return; }
+
+  // Keep promptStep inside the list (in case the moment changed).
+  if (promptStep > steps.length - 1) promptStep = steps.length - 1;
+
+  // innerHTML (not textContent) so that <b>bold</b> words show as bold.
+  let html = steps[promptStep];
+
+  // Key messages get the green box; everything else is a plain prompt.
+  const isKey = html.startsWith(KEY);
+  if (isKey) html = html.slice(KEY.length);
+  line.classList.toggle("key", isKey);
+  if (promptStep < steps.length - 1) {
+    html += '<span class="more">click \u25B8</span>';   // more to come
+  }
+  line.innerHTML = html;
+}
+
+/* =====================================================================
+   6. ANIMATION HELPER
+   tween(ms, step) calls step(t) on every frame, with t going smoothly
+   from 0 to 1 over "ms" milliseconds. It returns a Promise, so we can
+   write   await tween(...)   to wait for one stage before the next.
+   ===================================================================== */
+function tween(ms, step) {
+  return new Promise(resolve => {
+    const start = performance.now();
+    function frame(now) {
+      const raw = Math.min(1, (now - start) / ms);
+      // ease-in-out: slow start, slow finish, easier on the eye
+      const t = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+      step(t);
+      if (raw < 1) requestAnimationFrame(frame);
+      else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;   // in-between value
+
+// Fade a newly added tray in, so the class notices it appearing.
+async function revealTray(p) {
+  const g = document.getElementById("tray-" + p);
+  g.setAttribute("opacity", 0);
+  await tween(600, t => g.setAttribute("opacity", t));
+}
+
+/* =====================================================================
+   7. ACTIONS
+   ===================================================================== */
+
+// Save a copy of the current state before changing it (for Back).
+function remember() {
+  history.push(JSON.parse(JSON.stringify(state)));
+}
+
+function addOne() {
+  if (busy || fullTray() !== -1) return;
+  remember();
+  promptStep = 0;
+  state.counts[0] += 1;
+  lastEvent = "add";
+  render();
+
+  // Let the new candy drop in from above, so each +1 is visible.
+  const i = state.counts[0] - 1;
+  const candy = document.getElementById("candy-" + i);
+  const end = candyPos(i);
+  tween(250, t => candy.setAttribute("transform",
+    `translate(${end.x},${lerp(end.y - 60, end.y, t)}) scale(${CANDY_SCALE})`));
+}
+
+async function bundle() {
+  const p = fullTray();
+  if (busy || p === -1) return;
+
+  // At ten flats there is no fourth tray - this is the hand-off point.
+  if (p === 2) {
+    lastEvent = "heavy";
+    updatePrompt();
+    if (!document.getElementById("chkPrompts").checked) {
+      document.getElementById("prompt").textContent = (BASE === 5)
+        ? "Same rule, one more box to the left. It never stops!"
+        : "A thousand candies to carry around... is there a smarter way?";
+    }
+    return;
+  }
+
+  remember();
+  busy = true;
+  updateControls();
+
+  // If the next tray doesn't exist yet, make it appear first.
+  if (state.places < p + 2) {
+    state.places = p + 2;
+    render();              // items stay where they are; new tray is drawn
+    busy = true;           // render() doesn't change busy, but be explicit
+    updateControls();
+    await revealTray(p + 1);
+  }
+
+  if (p === 0) await bundleCandiesIntoRod();
+  else         await bundleRodsIntoFlat();
+
+  busy = false;
+  // remember what was bundled, so the prompt can talk about it
+  lastEvent = (p === 0) ? "bundledCandies" : "bundledBundles";
+  promptStep = 0;
+  render();
+}
+
+/* BASE candies -> one rod, which then moves into the "bundles" tray. */
+async function bundleCandiesIntoRod() {
+  const animLayer = document.getElementById("animLayer");
+
+  // Where the rod forms: the middle of the loose tray.
+  const fx = TRAY_X[0] + TRAY_W / 2 - CELL / 2;
+  const fy = rodTop();
+
+  // A candy is about 46 units wide; this scale makes it fit one rod cell.
+  const small = CELL / 46;
+
+  // Stage 1: the candies slide into a column and shrink to cell size.
+  const candies = [];
+  for (let i = 0; i < BASE; i++) {
+    const start = candyPos(i);
+    candies.push({ el: document.getElementById("candy-" + i),
+                   x0: start.x, y0: start.y,
+                   x1: fx + CELL / 2, y1: fy + CELL / 2 + i * CELL });
+  }
+  await tween(700, t => {
+    for (const c of candies) {
+      c.el.setAttribute("transform",
+        `translate(${lerp(c.x0, c.x1, t)},${lerp(c.y0, c.y1, t)}) scale(${lerp(CANDY_SCALE, small, t)})`);
+    }
+  });
+
+  // Stage 2: the candies fade out as the rod fades in, in the same spot.
+  const rod = makeRod(fx, fy, animLayer);
+  rod.setAttribute("opacity", 0);
+  await tween(400, t => {
+    rod.setAttribute("opacity", t);
+    for (const c of candies) c.el.setAttribute("opacity", 1 - t);
+  });
+
+  // Stage 3: the rod travels to its place in the bundles tray.
+  const target = rodPos(state.counts[1]);
+  await tween(700, t => {
+    rod.setAttribute("transform",
+      `translate(${lerp(fx, target.x, t)},${lerp(fy, target.y, t)})`);
+  });
+
+  // Update the counts: the loose ones are gone, one more bundle.
+  state.counts[0] = 0;
+  state.counts[1] += 1;
+}
+
+/* BASE rods -> one flat, which then moves into the "bundles of bundles" tray. */
+async function bundleRodsIntoFlat() {
+  const animLayer = document.getElementById("animLayer");
+
+  // Where the flat forms: the middle of the bundles tray, full size.
+  const fx = TRAY_X[1] + TRAY_W / 2 - (CELL * BASE) / 2;
+  const fy = rodTop();
+
+  // Stage 1: the rods slide together, side by side, into a square.
+  const rods = [];
+  for (let j = 0; j < BASE; j++) {
+    const r = document.getElementById("rod-" + j);
+    const p = rodPos(j);
+    rods.push({ el: r, x0: p.x, x1: fx + j * CELL });
+  }
+  await tween(700, t => {
+    for (const r of rods) {
+      r.el.setAttribute("transform", `translate(${lerp(r.x0, r.x1, t)},${fy})`);
+    }
+  });
+
+  // Stage 2: the rods fade as a single flat appears in their place.
+  const flat = makeFlat(fx, fy, 1, animLayer);
+  flat.setAttribute("opacity", 0);
+  await tween(400, t => {
+    flat.setAttribute("opacity", t);
+    for (const r of rods) r.el.setAttribute("opacity", 1 - t);
+  });
+
+  // Stage 3: the flat shrinks and moves to the next tray.
+  const target = flatPos(state.counts[2]);
+  await tween(800, t => {
+    const s = lerp(1, flatScale(), t);
+    flat.setAttribute("transform",
+      `translate(${lerp(fx, target.x, t)},${lerp(fy, target.y, t)}) scale(${s})`);
+  });
+
+  state.counts[1] = 0;
+  state.counts[2] += 1;
+}
+
+function back() {
+  if (busy || history.length === 0) return;
+  promptStep = 0;
+  state = history.pop();
+  lastEvent = "back";
+  render();
+}
+
+function reset() {
+  if (busy) return;
+  promptStep = 0;
+  remember();
+  state = { counts: [0, 0, 0], places: 1 };
+  lastEvent = "start";
+  render();
+}
+
+// Teacher shortcut: jump straight to a number of candies, e.g. 95,
+// instead of clicking +1 a hundred times. The number is typed in our
+// everyday numbers (so on the Base 5 tab, 24 candies shows as 4 | 4).
+// Largest allowed: 999 in base 10, 124 in base 5.
+function jump() {
+  if (busy) return;
+  promptStep = 0;
+  const n = Math.floor(Number(document.getElementById("jumpInput").value));
+  const largest = BASE * BASE * BASE - 1;
+  if (!Number.isFinite(n) || n < 0 || n > largest) return;
+  remember();
+  state = {
+    // split the candies into loose, bundles and bundles of bundles
+    counts: [n % BASE, Math.floor(n / BASE) % BASE, Math.floor(n / (BASE * BASE))],
+    // show as many trays as the number needs (at least one)
+    places: n >= BASE * BASE ? 3 : n >= BASE ? 2 : 1
+  };
+  lastEvent = "jump";
+  render();
+}
+
+/* =====================================================================
+   8. WIRING: connect buttons, checkboxes and keys to the actions
+   ===================================================================== */
+document.getElementById("btnAdd").onclick    = addOne;
+document.getElementById("btnBundle").onclick = bundle;
+document.getElementById("btnBack").onclick   = back;
+document.getElementById("btnReset").onclick  = reset;
+document.getElementById("btnJump").onclick   = jump;
+
+// Switching tabs starts a fresh, empty box in the chosen base.
+function setBase(b) {
+  if (busy) return;
+  BASE = b;
+  document.getElementById("tab10").classList.toggle("active", b === 10);
+  document.getElementById("tab5").classList.toggle("active", b === 5);
+
+  // a handy starting point for "Jump to": just short of a bundle of bundles
+  const jumpBox = document.getElementById("jumpInput");
+  jumpBox.max = b * b * b - 1;
+  jumpBox.value = (b === 10) ? 95 : 23;
+
+  state = { counts: [0, 0, 0], places: 1 };
+  history = [];
+  lastEvent = "start";
+  promptStep = 0;
+  render();
+}
+document.getElementById("tab10").onclick = () => setBase(10);
+document.getElementById("tab5").onclick  = () => setBase(5);
+
+// Toggling an option just redraws the picture with the new setting.
+for (const id of ["chkLabels", "chkTally", "chkPrompts"]) {
+  document.getElementById(id).onchange = render;
+}
+
+// Clicking the prompt line shows the next prompt, if there is one.
+function nextPrompt() {
+  if (promptStep < promptSteps().length - 1) {
+    promptStep += 1;
+    updatePrompt();
+  }
+}
+document.getElementById("prompt").onclick = nextPrompt;
+
+// Keyboard shortcuts for the presenter:
+//   Space or +  adds one,   B  bundles,   right arrow  next prompt.
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;      // don't steal typing
+  if (e.key === " " || e.key === "+") { e.preventDefault(); addOne(); }
+  if (e.key === "b" || e.key === "B") bundle();
+  if (e.key === "ArrowRight") nextPrompt();
+});
+
+render();   // first drawing: one empty tray, slot shows 0
+</script>
+</body>
+</html>

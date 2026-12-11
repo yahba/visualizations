@@ -48,20 +48,22 @@
        Each line gives a NAME to a colour (names start with --).
        The rest of the CSS uses the names, e.g.  color: var(--warn);
        ------------------------------------------------------------------ */
+    /* Same warm-paper palette as Number Line Zoom and Compare Numbers (warm paper,
+       teal buttons, marigold counters, red warnings), so all the tools look like one family. */
     :root {
-      --bg:        #F3F5F9;  /* page background */
+      --bg:        #fbf8f1;  /* page background */
       --surface:   #FFFFFF;  /* white boxes: number display, trays, buttons */
-      --mat:       #E6ECF4;  /* background of each place column */
-      --ink:       #16202D;  /* main text colour */
-      --muted:     #566275;  /* softer grey text */
-      --line:      #C6D0DE;  /* borders and empty-slot circles */
-      --accent:    #2B4A9E;  /* blue: keyboard focus outline, the base number */
-      --chip:      #F2A41A;  /* counter colour (marigold) */
-      --chip-ring: #B4700A;  /* counter outline */
-      --chip-hi:   #FFD47E;  /* counter highlight, gives a slight 3D look */
-      --ready:     #1D8A5A;  /* green: a place is ready to bundle */
-      --on-ready:  #FFFFFF;  /* text on the green Bundle button */
-      --warn:      #C23B0E;  /* red: a digit that is too big for this base */
+      --mat:       #f1ece1;  /* background of each place column */
+      --ink:       #1f2a37;  /* main text colour */
+      --muted:     #6b7280;  /* softer grey text */
+      --line:      #cbd5e1;  /* borders and empty-slot circles */
+      --accent:    #2a9d8f;  /* teal: keyboard focus outline, the base number */
+      --chip:      #e8a317;  /* counter colour (marigold) */
+      --chip-ring: #9a6a00;  /* counter outline */
+      --chip-hi:   #f8d27a;  /* counter highlight, gives a slight 3D look */
+      --ready:     #2a9d8f;  /* teal: a place is ready to bundle */
+      --on-ready:  #FFFFFF;  /* text on the teal Bundle button */
+      --warn:      #d64545;  /* red: a digit that is too big for this base */
 
       /* Font lists: the browser uses the first one it has. */
       --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
@@ -73,18 +75,18 @@
        the second applies when a dark theme is chosen explicitly. */
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg:#10141B; --surface:#1A2029; --mat:#232B37; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-        --accent:#93ABF2;
-        --chip:#F5B33C; --chip-ring:#A0650A; --chip-hi:#FFD88F;
-        --ready:#3CC086; --on-ready:#0C1A13; --warn:#FF8A5C;
+        --bg:#12161c; --surface:#1b2129; --mat:#232a33; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+        --accent:#4cc9b8;
+        --chip:#f4b740; --chip-ring:#9a6a00; --chip-hi:#f4c76a;
+        --ready:#4cc9b8; --on-ready:#0C1A13; --warn:#ff6b6b;
         color-scheme: dark;  /* also darkens scrollbars and text boxes */
       }
     }
     :root[data-theme="dark"] {
-      --bg:#10141B; --surface:#1A2029; --mat:#232B37; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-      --accent:#93ABF2;
-      --chip:#F5B33C; --chip-ring:#A0650A; --chip-hi:#FFD88F;
-      --ready:#3CC086; --on-ready:#0C1A13; --warn:#FF8A5C;
+      --bg:#12161c; --surface:#1b2129; --mat:#232a33; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+      --accent:#4cc9b8;
+      --chip:#f4b740; --chip-ring:#9a6a00; --chip-hi:#f4c76a;
+      --ready:#4cc9b8; --on-ready:#0C1A13; --warn:#ff6b6b;
       color-scheme: dark;
     }
 
@@ -158,7 +160,7 @@
     .col { background: var(--mat); border-radius: 14px; padding: 12px 10px;
            display: flex; flex-direction: column; gap: 10px;
            border: 2.5px solid transparent; transition: border-color .2s, box-shadow .2s; }
-    /* When a place has enough counters to bundle, the script adds class "ready": green border and soft green glow. */
+    /* When a place has enough counters to bundle, the script adds class "ready": teal border and soft teal glow. */
     .col.ready { border-color: var(--ready); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ready) 22%, transparent); }
 
     .head { text-align: center; }

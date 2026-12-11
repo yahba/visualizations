@@ -57,20 +57,22 @@
        Each line gives a NAME to a colour (names start with --).
        The rest of the CSS uses the names, e.g.  color: var(--warn);
        ------------------------------------------------------------------ */
+    /* Same warm-paper palette as Number Line Zoom and Compare Numbers (warm paper,
+       teal buttons, marigold counters, red warnings), so all the tools look like one family. */
     :root {
-      --bg:        #F3F5F9;  /* page background */
+      --bg:        #fbf8f1;  /* page background */
       --surface:   #FFFFFF;  /* white boxes: tiles, count boxes, small buttons */
-      --mat:       #E6ECF4;  /* background of each column */
-      --ink:       #16202D;  /* main text colour */
-      --muted:     #566275;  /* softer grey text */
-      --line:      #C6D0DE;  /* borders */
-      --accent:    #2B4A9E;  /* blue: the target number, keyboard focus outline */
-      --key:       #F2A41A;  /* Chitti's + buttons (marigold) */
-      --key-ring:  #B4700A;  /* the darker edge under a + button */
+      --mat:       #f1ece1;  /* background of each column */
+      --ink:       #1f2a37;  /* main text colour */
+      --muted:     #6b7280;  /* softer grey text */
+      --line:      #cbd5e1;  /* borders */
+      --accent:    #2a9d8f;  /* teal: the target number, keyboard focus outline */
+      --key:       #e8a317;  /* Chitti's + buttons (marigold) */
+      --key-ring:  #9a6a00;  /* the darker edge under a + button */
       --on-key:    #3A2400;  /* text on a + button */
-      --ready:     #1D8A5A;  /* green: the Check button, a correct answer */
-      --on-ready:  #FFFFFF;  /* text on the green Check button */
-      --warn:      #C23B0E;  /* red: a wrong answer */
+      --ready:     #2a9d8f;  /* teal: the Check button, a correct answer */
+      --on-ready:  #FFFFFF;  /* text on the teal Check button */
+      --warn:      #d64545;  /* red: a wrong answer */
 
       /* Font lists: the browser uses the first one it has. */
       --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
@@ -82,18 +84,18 @@
        the second applies when a dark theme is chosen explicitly. */
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg:#10141B; --surface:#1A2029; --mat:#232B37; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-        --accent:#93ABF2;
-        --key:#F5B33C; --key-ring:#A0650A; --on-key:#2A1A00;
-        --ready:#3CC086; --on-ready:#0C1A13; --warn:#FF8A5C;
+        --bg:#12161c; --surface:#1b2129; --mat:#232a33; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+        --accent:#4cc9b8;
+        --key:#f4b740; --key-ring:#9a6a00; --on-key:#2A1A00;
+        --ready:#4cc9b8; --on-ready:#0C1A13; --warn:#ff6b6b;
         color-scheme: dark;  /* also darkens scrollbars and text boxes */
       }
     }
     :root[data-theme="dark"] {
-      --bg:#10141B; --surface:#1A2029; --mat:#232B37; --ink:#EEF2F7; --muted:#9EA9BA; --line:#3A4658;
-      --accent:#93ABF2;
-      --key:#F5B33C; --key-ring:#A0650A; --on-key:#2A1A00;
-      --ready:#3CC086; --on-ready:#0C1A13; --warn:#FF8A5C;
+      --bg:#12161c; --surface:#1b2129; --mat:#232a33; --ink:#e8ecf1; --muted:#9aa4b2; --line:#3b4552;
+      --accent:#4cc9b8;
+      --key:#f4b740; --key-ring:#9a6a00; --on-key:#2A1A00;
+      --ready:#4cc9b8; --on-ready:#0C1A13; --warn:#ff6b6b;
       color-scheme: dark;
     }
 
@@ -134,7 +136,7 @@
     .set { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 700; font-size: .9rem; }
     .set input { width: 8.5rem; font: 700 1rem var(--body); padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 
-    /* A "segmented" toggle for the two modes: buttons joined together, the chosen one filled blue.
+    /* A "segmented" toggle for the two modes: buttons joined together, the chosen one filled teal.
        aria-pressed="true" is set by the script on the chosen button. */
     .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
     .seg button { border: 0; background: transparent; color: var(--muted); font: 700 .95rem var(--body); padding: .55rem .85rem; cursor: pointer; }
@@ -220,14 +222,14 @@
     .sumline { font: 800 clamp(1.4rem, 2.6vw, 2.2rem)/1.2 var(--display); font-variant-numeric: tabular-nums; margin: 0; }
 
     .tidyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-    /* Tidy up uses the same green as Check, so it reads as "the main action" here. */
+    /* Tidy up uses the same teal as Check, so it reads as "the main action" here. */
     .tidy { font: 800 clamp(1.3rem, 2vw, 1.7rem)/1 var(--display); padding: .8rem 2rem .65rem; border-radius: 12px; border: 0;
             background: var(--ready); color: var(--on-ready); cursor: pointer; }
     .tidy:disabled { opacity: .4; cursor: default; }
     /* The explanation of the last step, e.g. "61 ones = 6 tens and 1 one ...". */
     .step { font: 700 clamp(1.1rem, 1.8vw, 1.5rem) var(--body); margin: 0; flex: 1 1 22rem; }
 
-    /* The two columns that took part in the last tidy-up step get a green outline,
+    /* The two columns that took part in the last tidy-up step get a teal outline,
        so the class can see where the tens came from and where they went. */
     .col.moved { box-shadow: 0 0 0 3px var(--ready); }
 
